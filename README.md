@@ -39,6 +39,19 @@ npm.cmd run dev:boxoffice  # http://127.0.0.1:5175  Angular box office
 Demo accounts (all verified, password `Cinema!2345`, timezone `Africa/Lagos`):
 `ada`, `mira`, `tobi`, `staff` at `<handle>@virtualcinema.example`.
 
+## Live front ends
+
+| App | URL |
+| --- | --- |
+| Member lobby (React) | https://virtual-cinema-web-zeta.vercel.app |
+| Watch party room (Vue) | https://virtual-cinema-party.vercel.app |
+| Box office (Angular) | https://virtual-cinema-boxoffice.vercel.app |
+
+The three front ends are deployed on Vercel. The API services (Django, Go,
+PHP) and their databases are not publicly hosted yet, so the live sites render
+but cannot sign in or transact until hosted backends are configured. See
+`docs/OPERATIONS.md`.
+
 ## Tests
 
 ```powershell
