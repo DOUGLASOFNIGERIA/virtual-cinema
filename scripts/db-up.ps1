@@ -31,7 +31,25 @@ $PgCtl = Join-Path $PgBin 'pg_ctl.exe'
 $Psql = Join-Path $PgBin 'psql.exe'
 
 $SuperUser = 'postgres'
-$SuperPassword = 'vc-local-superuser'
+# Never commit a superuser secret. Use the caller's value, a per-cluster
+# generated secret (stored under the gitignored .data directory), or a fresh
+# random one for a brand-new cluster.
+$SuperPasswordFile = Join-Path $Root '.data\pg-super-password'
+if ($env:VC_PG_SUPER_PASSWORD) {
+    $SuperPassword = $env:VC_PG_SUPER_PASSWORD
+} elseif (Test-Path $SuperPasswordFile) {
+    $savedSuperPassword = Get-Content $SuperPasswordFile -Raw -ErrorAction SilentlyContinue
+    if ($null -eq $savedSuperPassword) { $savedSuperPassword = '' }
+    $SuperPassword = $savedSuperPassword.Trim()
+}
+if (-not $SuperPassword) {
+    if (Test-Path (Join-Path $PgData 'PG_VERSION')) {
+        throw 'PostgreSQL superuser password not found. Set VC_PG_SUPER_PASSWORD or restore .data\pg-super-password.'
+    }
+    $SuperPassword = [System.Guid]::NewGuid().ToString('N') + [System.Guid]::NewGuid().ToString('N')
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $SuperPasswordFile) | Out-Null
+    Set-Content -Path $SuperPasswordFile -Value $SuperPassword -NoNewline -Encoding ASCII
+}
 $AppUser = 'vc_app'
 $AppPassword = 'vc_app'
 $AppDatabase = 'virtualcinema'
