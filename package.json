@@ -1,0 +1,26 @@
+{
+  "name": "virtual-cinema",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Watch films with the people you love. A polyglot cinema platform.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace @virtualcinema/web run dev",
+    "dev:party": "npm --workspace @virtualcinema/watch-party run dev",
+    "dev:boxoffice": "npm --workspace @virtualcinema/box-office run dev",
+    "build:web": "npm --workspace @virtualcinema/web run build",
+    "build:party": "npm --workspace @virtualcinema/watch-party run build",
+    "build:boxoffice": "npm --workspace @virtualcinema/box-office run build",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

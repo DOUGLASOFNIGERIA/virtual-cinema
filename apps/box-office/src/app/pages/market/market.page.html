@@ -1,0 +1,130 @@
+<section class="vc-shell page market-page">
+  <header class="page-head">
+    <div class="page-head__copy">
+      <span class="vc-eyebrow">Resale market</span>
+      <h1>Buy and sell what's been opened</h1>
+      <p class="page-sub">
+        Resellable finds — golden popcorn, drinks, flowers, rings — traded member to member.
+        A small marketplace fee applies; proceeds go straight back to your wallet.
+      </p>
+    </div>
+    <a class="vc-btn vc-btn--ghost vc-btn--sm" routerLink="/shop">Concessions →</a>
+  </header>
+
+  <div class="market-layout">
+    <div class="market-main">
+      @if (loading()) {
+        <div class="listing-grid">
+          @for (placeholder of [1,2,3,4]; track placeholder) { <div class="listing-card panel"><div class="skeleton" style="height:100%"></div></div> }
+        </div>
+      } @else if (error()) {
+        <div class="state-block state--error">
+          <h3>The market floor is quiet.</h3>
+          <p>{{ error()?.message }}</p>
+          <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="load()">Retry</button>
+        </div>
+      } @else if (listings().length === 0) {
+        <div class="state-block">
+          <h3>No listings right now</h3>
+          <p>Buy something resellable in concessions, then list it here.</p>
+          <a class="vc-btn vc-btn--gold vc-btn--sm" routerLink="/shop">Browse concessions</a>
+        </div>
+      } @else {
+        <div class="listing-grid">
+          @for (listing of listings(); track listing.id; let index = $index) {
+            <article class="listing-card panel" [style.animation-delay.ms]="index * 50">
+              <div class="listing-art">
+                <span class="listing-glyph" aria-hidden="true">{{ glyph(listing.catalog?.kind, listing.catalog?.glyph) }}</span>
+                @if (listing.catalog?.isGolden) { <span class="tag tag--gold">Golden</span> }
+              </div>
+              <div class="listing-body">
+                <span class="kicker">{{ titleCase(listing.catalog?.kind || 'item') }}</span>
+                <h2>{{ listing.catalog?.name }}</h2>
+                <p class="muted serial mono">{{ listing.serial }}</p>
+                <p class="muted small">Seller &#64;{{ listing.seller?.handle }}</p>
+                <div class="listing-foot">
+                  <strong class="price">{{ money(listing.priceCents) }}</strong>
+                  @if (signedIn()) {
+                    <button type="button" class="vc-btn vc-btn--gold vc-btn--sm" [disabled]="busyId() !== null" (click)="buy(listing)">
+                      {{ busyId() === listing.id ? 'Buying…' : 'Buy' }}
+                    </button>
+                  } @else {
+                    <a class="vc-btn vc-btn--ghost vc-btn--sm" routerLink="/login">Sign in</a>
+                  }
+                </div>
+                @if (listing.expiresAt) { <p class="muted small">Listed {{ dateTime(listing.createdAt) }}</p> }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </div>
+
+    @if (signedIn()) {
+      <aside class="market-side">
+        <section class="panel panel--pad side-card">
+          <span class="vc-eyebrow">Sell something</span>
+          <h3>List from your collection</h3>
+
+          @if (resellableInventory().length === 0) {
+            <p class="muted small" style="margin-top:0.75rem;">
+              Nothing resellable right now. Buy golden popcorn, drinks, flowers or rings in
+              <a routerLink="/shop" class="vc-link-btn">concessions</a> first.
+            </p>
+          } @else {
+            <form class="form-stack" (submit)="createListing(); $event.preventDefault()">
+              <label class="vc-field">
+                <span>Item</span>
+                <select class="vc-select" [value]="inventoryItemId()" (change)="onInventorySelect($event)">
+                  <option value="">Choose an item</option>
+                  @for (item of resellableInventory(); track item.id) {
+                    <option [value]="item.id">{{ item.catalog?.name }} · {{ item.serial }}</option>
+                  }
+                </select>
+              </label>
+              <label class="vc-field">
+                <span>Asking price (USD)</span>
+                <input class="vc-input" type="number" min="1" step="0.01" [value]="priceDollars()" (input)="onPriceInput($event)" placeholder="12.50" />
+                @if (suggestedPrice(); as suggested) { <span class="vc-hint">Floor {{ money(suggested) }}</span> }
+              </label>
+
+              @if (listingError(); as err) { <p class="form-error" role="alert">{{ err.message }}</p> }
+
+              <button type="submit" class="vc-btn vc-btn--gold vc-btn--block" [disabled]="listingBusy()">
+                {{ listingBusy() ? 'Listing…' : 'List for sale' }}
+              </button>
+            </form>
+          }
+        </section>
+
+        <section class="panel panel--pad side-card">
+          <span class="vc-eyebrow">Your listings</span>
+          <h3>On the market</h3>
+          @if (mine().length === 0) {
+            <p class="muted small" style="margin-top:0.75rem;">Nothing listed.</p>
+          } @else {
+            <div class="mine-list">
+              @for (listing of mine(); track listing.id) {
+                <div class="mine-row">
+                  <span class="listing-glyph small" aria-hidden="true">{{ glyph(listing.kind, listing.glyph) }}</span>
+                  <div class="mine-main">
+                    <strong>{{ listing.name }}</strong>
+                    <span class="muted mono">{{ listing.serial }}</span>
+                  </div>
+                  <span class="price small">{{ money(listing.priceCents) }}</span>
+                  @if (listing.status === 'active' || listing.status === 'listed' || listing.status === 'open') {
+                    <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" [disabled]="busyId() !== null" (click)="cancel(listing.id)">
+                      Withdraw
+                    </button>
+                  } @else {
+                    <span class="tag">{{ listing.status }}</span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </section>
+      </aside>
+    }
+  </div>
+</section>

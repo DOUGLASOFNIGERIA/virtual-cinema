@@ -1,0 +1,51 @@
+# --- secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+!docs/keys/README.md
+
+# --- portable toolchain (downloaded by scripts/setup-toolchain.ps1) ---
+tools/
+!tools/README.md
+
+# --- local data ---
+.data/
+*.log
+logs/
+
+# --- node ---
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+*.tsbuildinfo
+.angular/
+.npm-cache/
+
+# --- python ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- go ---
+bin/
+*.exe
+*.test
+
+# --- php ---
+vendor/
+
+# --- editors / os ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- deploy ---
+.vercel/

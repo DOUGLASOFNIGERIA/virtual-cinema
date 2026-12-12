@@ -1,0 +1,10 @@
+{
+  "name": "@virtualcinema/design-system",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Shared cinema design tokens and primitives.",
+  "exports": {
+    "./tokens.css": "./src/tokens.css"
+  }
+}

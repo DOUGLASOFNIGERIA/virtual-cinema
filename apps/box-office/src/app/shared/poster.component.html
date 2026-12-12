@@ -1,0 +1,21 @@
+<figure class="poster" [class]="'poster--' + size()" [style.--accent]="accentColor()">
+  @if (imageUrl()) {
+    <img class="poster-art" [src]="imageUrl()" [alt]="title() + ' poster'" loading="lazy" />
+  } @else {
+    <div class="poster-art" aria-hidden="true">
+      <span class="poster-orb"></span>
+      <span class="poster-letters">{{ initials() }}</span>
+      <span class="poster-lines"></span>
+    </div>
+  }
+  <figcaption class="poster-copy">
+    <span class="poster-eyebrow">{{ eyebrow() }}</span>
+    <span class="poster-title">{{ title() }}</span>
+    @if (meta()) {
+      <span class="poster-meta">{{ meta() }}</span>
+    }
+  </figcaption>
+  <span class="poster-perf poster-perf--top" aria-hidden="true"></span>
+  <span class="poster-perf poster-perf--bottom" aria-hidden="true"></span>
+  <span class="poster-sheen" aria-hidden="true"></span>
+</figure>

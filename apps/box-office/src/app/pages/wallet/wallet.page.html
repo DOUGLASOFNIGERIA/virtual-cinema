@@ -1,0 +1,192 @@
+<section class="vc-shell page">
+  <header class="page-head">
+    <div class="page-head__copy">
+      <span class="vc-eyebrow">The till</span>
+      <h1>Your running tab</h1>
+      <p class="page-sub">
+        One wallet for seats, concessions and the resale rail. Every movement is written twice and
+        every balance here can be read back line by line.
+      </p>
+    </div>
+    <div class="head-links">
+      <a routerLink="/shop" class="vc-btn vc-btn--ghost vc-btn--sm">Concessions</a>
+      <a routerLink="/orders" class="vc-btn vc-btn--ghost vc-btn--sm">Orders</a>
+    </div>
+  </header>
+
+  @if (loading() && !wallet.hasWallet()) {
+    <div class="wallet-grid">
+      <div class="panel panel--pad" style="min-height: 220px"><div class="skeleton" style="height: 100%"></div></div>
+      <div class="panel panel--pad" style="min-height: 220px"><div class="skeleton" style="height: 100%"></div></div>
+    </div>
+  } @else if (error(); as failure) {
+    <div class="state-block state--error">
+      <span class="state-glyph">✕</span>
+      <h3>The till is closed for a moment.</h3>
+      <p>{{ failure.message }}</p>
+      <span class="mono muted" style="font-size: 0.72rem">{{ failure.code }}</span>
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="reload()">Try again</button>
+    </div>
+  } @else {
+    <div class="wallet-grid">
+      <div class="wallet-column">
+        <div class="balance-card panel panel--gold">
+          <div class="balance-card__glow" aria-hidden="true"></div>
+
+          @if (coinSpin()) {
+            <span class="coin-burst" aria-hidden="true">
+              <span class="coin-burst__coin">$</span>
+            </span>
+          }
+
+          <div class="balance-card__head">
+            <span class="kicker">Available balance</span>
+            <span class="tag tag--gold">{{ wallet.wallet()?.currency || 'USD' }}</span>
+          </div>
+
+          <div class="balance-card__amount" aria-live="polite">
+            <span class="balance-card__currency">$</span>
+            <span class="balance-card__value">{{ (displayedBalance() / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
+          </div>
+
+          <div class="balance-card__foot">
+            <span class="mono muted">ACCT {{ wallet.wallet()?.accountId?.slice(0, 8) || '—' }}…</span>
+            <span class="balance-card__coins">
+              @for (coin of [1, 2, 3, 4, 5]; track coin) {
+                <span class="mini-coin" [class.is-lit]="coin <= 3"></span>
+              }
+            </span>
+          </div>
+        </div>
+
+        <div class="panel panel--pad topup-panel">
+          <div class="panel-title">
+            <h2>Add funds</h2>
+            <span class="kicker">$1 – $500</span>
+          </div>
+
+          <div class="preset-grid">
+            @for (preset of presets; track preset) {
+              <button
+                type="button"
+                class="preset"
+                [disabled]="toppingUp()"
+                (click)="addFunds(preset)"
+              >
+                <span class="preset__amount">{{ money(preset) }}</span>
+                <span class="preset__label">top up</span>
+              </button>
+            }
+          </div>
+
+          <div class="custom-row">
+            <label class="amount-input grow">
+              <span class="vc-sr">Custom amount in dollars</span>
+              <input
+                class="vc-input"
+                type="number"
+                min="1"
+                max="500"
+                step="0.01"
+                inputmode="decimal"
+                placeholder="Custom amount"
+                [value]="customAmount()"
+                (input)="onCustomInput($event)"
+                (keydown.enter)="onSubmitCustom()"
+              />
+            </label>
+            <button
+              type="button"
+              class="vc-btn vc-btn--gold"
+              [disabled]="toppingUp() || !customAmount()"
+              (click)="onSubmitCustom()"
+            >
+              @if (toppingUp()) {
+                <span class="spinner" aria-hidden="true"></span>
+              } @else {
+                Add
+              }
+            </button>
+          </div>
+
+          @if (topupError(); as failure) {
+            <div class="error-line">
+              <span class="code-tag">{{ failure.code }}</span>
+              <span>{{ failure.message }}</span>
+            </div>
+          }
+
+          <p class="vc-hint">
+            Top-ups are signed movements from the treasury. Retrying the same amount reuses the same
+            idempotency key, so a flaky connection never double-credits.
+          </p>
+        </div>
+      </div>
+
+      <div class="ledger-column panel panel--pad">
+        <div class="panel-title">
+          <h2>Ledger</h2>
+          <div class="ledger-stats">
+            <span class="ledger-stat ledger-stat--in">+{{ money(totals().in) }}</span>
+            <span class="ledger-stat ledger-stat--out">−{{ money(totals().out) }}</span>
+          </div>
+        </div>
+
+        @if (ledgerLoading() && transactions().length === 0) {
+          <div class="stack">
+            @for (row of [1, 2, 3, 4, 5]; track row) {
+              <div class="ledger-row">
+                <div class="skeleton" style="width: 34px; height: 34px; border-radius: 10px"></div>
+                <div class="stack grow" style="gap: 0.35rem">
+                  <div class="skeleton" style="height: 13px; width: 45%"></div>
+                  <div class="skeleton" style="height: 11px; width: 28%"></div>
+                </div>
+                <div class="skeleton" style="height: 16px; width: 70px"></div>
+              </div>
+            }
+          </div>
+        } @else if (ledgerError(); as failure) {
+          <div class="state-block state--error">
+            <span class="state-glyph">✕</span>
+            <h3>The ledger did not load.</h3>
+            <p>{{ failure.message }}</p>
+            <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="loadLedger()">Retry</button>
+          </div>
+        } @else if (transactions().length === 0) {
+          <div class="state-block">
+            <span class="state-glyph">✦</span>
+            <h3>A clean page.</h3>
+            <p>No movements yet. Add funds, then take a seat — every purchase will appear here.</p>
+            <a routerLink="/" class="vc-btn vc-btn--ghost vc-btn--sm">See what's on</a>
+          </div>
+        } @else {
+          <ol class="ledger">
+            @for (row of transactions(); track row.txId; let index = $index) {
+              <li class="ledger-row" [style.animation-delay.ms]="index * 26">
+                <span class="ledger-row__glyph" [class.is-credit]="row.amountCents > 0" aria-hidden="true">
+                  {{ kindGlyph(row.kind) }}
+                </span>
+                <div class="ledger-row__body">
+                  <span class="ledger-row__memo">{{ row.memo || kindLabel(row.kind) }}</span>
+                  <span class="ledger-row__meta">
+                    {{ kindLabel(row.kind) }}<span class="meta-dot">{{ dateTime(row.createdAt) }}</span>
+                  </span>
+                </div>
+                <div class="ledger-row__amounts">
+                  <span class="ledger-row__amount" [class.is-credit]="row.amountCents > 0">
+                    {{ signedMoney(row.amountCents) }}
+                  </span>
+                  <span class="ledger-row__after">bal {{ money(row.balanceAfterCents) }}</span>
+                </div>
+              </li>
+            }
+          </ol>
+          <p class="vc-hint" style="margin-top: 0.9rem">
+            Showing the latest {{ transactions().length }} movements. Amounts are integer cents; the
+            running balance is the ledger's own arithmetic, not a client guess.
+          </p>
+        }
+      </div>
+    </div>
+  }
+</section>

@@ -1,0 +1,90 @@
+<app-curtain />
+
+<div class="page-atmosphere" aria-hidden="true">
+  <div class="film-grain"></div>
+  <div class="vignette"></div>
+</div>
+
+<div class="site">
+  <header class="site-nav" [class.is-open]="menuOpen()">
+    <div class="vc-shell nav-inner">
+      <a class="brand" routerLink="/" (click)="menuOpen.set(false)">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30" fill="none">
+            <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="1.4" />
+            <circle cx="16" cy="16" r="2.7" fill="currentColor" />
+            <circle cx="16" cy="7.4" r="2.1" fill="currentColor" />
+            <circle cx="16" cy="24.6" r="2.1" fill="currentColor" />
+            <circle cx="7.4" cy="16" r="2.1" fill="currentColor" />
+            <circle cx="24.6" cy="16" r="2.1" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>Virtual Cinema</strong>
+          <small>Box Office</small>
+        </span>
+      </a>
+
+      <button
+        type="button"
+        class="nav-toggle"
+        (click)="toggleMenu()"
+        [attr.aria-expanded]="menuOpen()"
+        aria-controls="primary-nav"
+        aria-label="Toggle navigation"
+      >
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav id="primary-nav" class="nav-links" aria-label="Primary">
+        <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Showtimes</a>
+        <a routerLink="/films" routerLinkActive="is-active">Films</a>
+        <a routerLink="/shop" routerLinkActive="is-active">Concessions</a>
+        <a routerLink="/market" routerLinkActive="is-active">Market</a>
+        <a routerLink="/wallet" routerLinkActive="is-active">Wallet</a>
+        <a routerLink="/orders" routerLinkActive="is-active">Orders</a>
+      </nav>
+
+      <div class="nav-side">
+        @if (auth.signedIn()) {
+          <a class="wallet-pill" routerLink="/wallet" aria-label="Wallet balance">
+            <span class="wallet-pill__coin" aria-hidden="true"></span>
+            <span class="wallet-pill__amount">{{ money(wallet.balanceCents()) }}</span>
+          </a>
+          <div class="member">
+            <span class="member__avatar" aria-hidden="true">{{ auth.displayName().slice(0, 1) }}</span>
+            <span class="member__handle">&#64;{{ auth.user()?.handle }}</span>
+          </div>
+          <button type="button" class="sign-out" (click)="signOut()">Sign out</button>
+        } @else {
+          <a class="vc-btn vc-btn--gold vc-btn--sm" routerLink="/login">
+            Sign in <span class="vc-btn__icon" aria-hidden="true">→</span>
+          </a>
+        }
+      </div>
+    </div>
+  </header>
+
+  <main class="site-main">
+    <router-outlet />
+  </main>
+
+  <footer class="site-footer">
+    <div class="vc-shell footer-inner">
+      <div class="footer-brand">
+        <span class="footer-mark" aria-hidden="true">✦</span>
+        <span>
+          <strong>Virtual Cinema</strong>
+          <small>Box office &amp; concessions · open late</small>
+        </span>
+      </div>
+      <div class="footer-links">
+        <a [href]="auth.config.webUrl" target="_blank" rel="noreferrer">Member app ↗</a>
+        <a [href]="auth.config.watchPartyUrl" target="_blank" rel="noreferrer">Party room ↗</a>
+        <span class="footer-note">Tickets are held in your wallet ledger.</span>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<app-toasts />

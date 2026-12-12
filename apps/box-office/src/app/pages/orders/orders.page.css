@@ -1,0 +1,32 @@
+.page { padding-block: 2rem 3rem; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.4rem; flex-wrap: wrap; }
+.page-head__copy h1 { margin: 0.35rem 0 0.5rem; }
+.page-sub { color: var(--vc-muted); max-width: 60ch; margin: 0; }
+
+.orders-list { display: grid; gap: 0.55rem; }
+.order-row {
+  display: flex; align-items: center; gap: 0.9rem; padding: 0.85rem 1.1rem;
+  text-decoration: none; color: inherit; flex-wrap: wrap;
+  transition: transform var(--vc-fast) var(--vc-ease), border-color var(--vc-fast);
+  animation: vc-fade-up 480ms var(--vc-ease) both;
+}
+.order-row:hover { transform: translateX(4px); border-color: rgba(233,180,76,0.3); }
+.order-glyph { font-size: 1.4rem; }
+.order-main { display: flex; flex-direction: column; gap: 0.1rem; flex: 1; min-width: 120px; }
+.order-main .mono { font-size: 0.7rem; }
+.order-amounts { display: flex; flex-direction: column; align-items: flex-end; gap: 0.1rem; margin-left: auto; }
+.price { font-family: var(--vc-font-display); color: var(--vc-gold); }
+.small { font-size: 0.78rem; }
+.muted { color: var(--vc-muted); }
+.mono { font-family: var(--vc-font-mono); }
+
+.panel { background: var(--vc-ink-2, rgba(255,255,255,0.03)); border: 1px solid var(--vc-line); border-radius: var(--vc-radius); padding: 1.1rem; }
+.skeleton { background: rgba(255,255,255,0.05); border-radius: 8px; animation: vc-pulse 1.4s ease infinite; }
+@keyframes vc-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+.state-block { text-align: center; padding: 3rem 1.5rem; border: 1px dashed var(--vc-line); border-radius: var(--vc-radius); }
+.state-block h3 { margin-bottom: 0.5rem; }
+.state-block p { color: var(--vc-muted); margin: 0 0 1rem; }
+.state--error { border-color: rgba(255,107,107,0.4); }
+.tag { display: inline-flex; align-items: center; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.25rem 0.5rem; border-radius: 999px; border: 1px solid var(--vc-line); color: var(--vc-cream-dim); }
+.tag--gold { border-color: rgba(233,180,76,0.4); color: var(--vc-gold); }
+@media (prefers-reduced-motion: reduce) { .order-row, .skeleton { animation: none; } }

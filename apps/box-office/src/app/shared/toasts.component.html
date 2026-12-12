@@ -1,0 +1,23 @@
+<div class="toast-stack" role="status" aria-live="polite">
+  @for (toast of toasts.toasts(); track toast.id) {
+    <div class="toast" [class]="'toast--' + toast.tone">
+      <span class="toast__glyph" aria-hidden="true">
+        @switch (toast.tone) {
+          @case ('success') { ✓ }
+          @case ('error') { ! }
+          @default { ✦ }
+        }
+      </span>
+      <div class="toast__copy">
+        <strong>{{ toast.title }}</strong>
+        @if (toast.detail) {
+          <span>{{ toast.detail }}</span>
+        }
+        @if (toast.code) {
+          <span class="toast__code">{{ toast.code }}</span>
+        }
+      </div>
+      <button type="button" class="toast__close" (click)="toasts.dismiss(toast.id)" aria-label="Dismiss">×</button>
+    </div>
+  }
+</div>

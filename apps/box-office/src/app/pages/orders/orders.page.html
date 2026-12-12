@@ -1,0 +1,47 @@
+<section class="vc-shell page orders-page">
+  <header class="page-head">
+    <div class="page-head__copy">
+      <span class="vc-eyebrow">The stub rack</span>
+      <h1>Your orders</h1>
+      <p class="page-sub">Tickets, concessions, market purchases and sales — every movement on your wallet, in order.</p>
+    </div>
+    <a class="vc-btn vc-btn--ghost vc-btn--sm" routerLink="/wallet">Wallet ledger →</a>
+  </header>
+
+  @if (loading()) {
+    <div class="orders-list">
+      @for (placeholder of [1,2,3,4]; track placeholder) { <div class="order-row panel"><div class="skeleton" style="height:24px"></div></div> }
+    </div>
+  } @else if (error()) {
+    <div class="state-block state--error">
+      <h3>Could not read your orders.</h3>
+      <p>{{ error()?.message }}</p>
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="load()">Retry</button>
+    </div>
+  } @else if (orders().length === 0) {
+    <div class="state-block">
+      <h3>No orders yet</h3>
+      <p>Take a seat, buy a golden popcorn, or list something. It will appear here.</p>
+      <a class="vc-btn vc-btn--gold vc-btn--sm" routerLink="/">Find a showtime</a>
+    </div>
+  } @else {
+    <div class="orders-list">
+      @for (order of orders(); track order.id; let index = $index) {
+        <a class="order-row panel" [routerLink]="['/orders', order.id]" [style.animation-delay.ms]="index * 45">
+          <span class="order-glyph" aria-hidden="true">{{ kindGlyph(order.kind) }}</span>
+          <div class="order-main">
+            <strong>{{ titleCase(order.kind) }}</strong>
+            <span class="muted mono">{{ order.id.slice(0, 8) }}</span>
+          </div>
+          <span class="tag">{{ order.status }}</span>
+          <span class="muted small">{{ dateTime(order.createdAt) }}</span>
+          @if (order.ticketCount) { <span class="tag tag--gold">{{ order.ticketCount }} ticket(s)</span> }
+          <div class="order-amounts">
+            @if (order.feeCents) { <span class="muted small">fee {{ money(order.feeCents) }}</span> }
+            <strong class="price">{{ money(order.totalCents) }}</strong>
+          </div>
+        </a>
+      }
+    </div>
+  }
+</section>

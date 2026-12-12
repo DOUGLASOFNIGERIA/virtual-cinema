@@ -1,0 +1,99 @@
+<section class="vc-shell page shop-page">
+  <header class="page-head">
+    <div class="page-head__copy">
+      <span class="vc-eyebrow">The concessions stand</span>
+      <h1>Golden popcorn, drinks, flowers and rings</h1>
+      <p class="page-sub">
+        Everything bought lands in your collection. Resellable pieces can be listed on the market
+        for another member — or sent as a gift from a party room.
+      </p>
+    </div>
+    <a class="vc-btn vc-btn--ghost vc-btn--sm" routerLink="/market">Market →</a>
+  </header>
+
+  <div class="chip-row" role="group" aria-label="Filter items">
+    @for (option of filters; track option.value) {
+      <button type="button" class="vc-chip" [attr.aria-pressed]="filter() === option.value" (click)="filter.set(option.value)">
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="shop-grid">
+      @for (placeholder of [1,2,3,4,5,6]; track placeholder) {
+        <div class="shop-card panel"><div class="skeleton" style="height:120px"></div><div class="skeleton" style="height:20px;width:60%"></div></div>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="state-block state--error">
+      <h3>The concessions stand did not answer.</h3>
+      <p>{{ error()?.message }}</p>
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="load()">Retry</button>
+    </div>
+  } @else if (filtered().length === 0) {
+    <div class="state-block">
+      <h3>Nothing on that shelf</h3>
+      <p>Clear the filters to see everything for sale.</p>
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="filter.set('all')">Show everything</button>
+    </div>
+  } @else {
+    <div class="shop-grid">
+      @for (item of filtered(); track item.sku; let index = $index) {
+        <article class="shop-card panel" [style.animation-delay.ms]="index * 50">
+          <div class="shop-card__art" [class.is-golden]="item.isGolden">
+            <span class="shop-card__glyph" aria-hidden="true">{{ glyph(item) }}</span>
+            @if (item.isGolden) { <span class="tag tag--gold">Golden</span> }
+          </div>
+          <div class="shop-card__body">
+            <span class="kicker">{{ titleCase(item.kind) }}</span>
+            <h2>{{ item.name }}</h2>
+            <p class="shop-card__desc">{{ item.description }}</p>
+            <div class="shop-card__meta">
+              <span class="muted">{{ item.rarity }}</span>
+              @if (item.stock !== null) { <span class="muted">{{ item.stock }} in stock</span> }
+            </div>
+            <div class="shop-card__foot">
+              <strong class="price">{{ money(item.priceCents) }}</strong>
+              @if (signedIn()) {
+                <button type="button" class="vc-btn vc-btn--gold vc-btn--sm" [disabled]="busySku() !== null" (click)="buy(item)">
+                  {{ busySku() === item.sku ? 'Buying…' : 'Buy' }}
+                </button>
+              } @else {
+                <a class="vc-btn vc-btn--ghost vc-btn--sm" routerLink="/login">Sign in</a>
+              }
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  <div class="shop-qty panel panel--pad" aria-label="Quantity">
+    <label class="vc-field inline">
+      <span>Quantity per purchase</span>
+      <input class="vc-input" type="number" min="1" max="20" [value]="quantity()" (input)="onQuantity($event)" />
+    </label>
+  </div>
+
+  @if (signedIn() && inventory().length) {
+    <section class="section">
+      <div class="section-head"><h2>Your collection</h2><a routerLink="/market" class="vc-link-btn">Sell on the market</a></div>
+      <div class="inventory-list">
+        @for (owned of inventory(); track owned.id) {
+          <div class="inventory-row panel">
+            <span class="shop-card__glyph small" aria-hidden="true">{{ glyph(owned.catalog) }}</span>
+            <div class="inventory-main">
+              <strong>{{ owned.catalog?.name }}</strong>
+              <span class="muted mono">{{ owned.serial }}</span>
+            </div>
+            <span class="tag">{{ titleCase(owned.catalog?.kind || 'item') }}</span>
+            @if (owned.catalog?.isResellable && owned.status === 'held') {
+              <a class="vc-btn vc-btn--ghost vc-btn--sm" routerLink="/market" [queryParams]="{ inventoryItemId: owned.id }">Sell</a>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  }
+</section>

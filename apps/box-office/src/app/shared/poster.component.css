@@ -1,0 +1,132 @@
+:host {
+  display: block;
+}
+
+.poster {
+  --accent: #e9b44c;
+  position: relative;
+  margin: 0;
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(246, 239, 228, 0.14);
+  background:
+    radial-gradient(120% 80% at 25% 8%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 62%),
+    linear-gradient(170deg, #191627 0%, #0d0b14 58%, #08070c 100%);
+  box-shadow: 0 26px 50px -30px rgba(0, 0, 0, 0.95);
+  isolation: isolate;
+  container-type: inline-size;
+}
+
+.poster--sm { aspect-ratio: 3 / 4; }
+.poster--lg { min-height: 380px; }
+
+.poster-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.poster-orb {
+  position: absolute;
+  width: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  top: 12%;
+  right: -18%;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.35), transparent 55%),
+    radial-gradient(circle, var(--accent), transparent 72%);
+  opacity: 0.55;
+  filter: blur(2px);
+}
+
+.poster-letters {
+  position: absolute;
+  font-family: var(--vc-font-display);
+  font-weight: 900;
+  font-size: clamp(4.5rem, 42cqi, 9rem);
+  letter-spacing: -0.08em;
+  color: rgba(8, 7, 12, 0.55);
+  mix-blend-mode: multiply;
+  transform: translateY(-8%);
+  user-select: none;
+}
+
+.poster-lines {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 46%;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 7px,
+    color-mix(in srgb, var(--accent) 16%, transparent) 7px 8px
+  );
+  mask-image: linear-gradient(180deg, transparent, #000 70%);
+  opacity: 0.6;
+}
+
+.poster-copy {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+  display: grid;
+  gap: 0.2rem;
+  padding: 1rem 1rem 1.15rem;
+  background: linear-gradient(180deg, transparent, rgba(6, 5, 10, 0.88) 46%, rgba(6, 5, 10, 0.98));
+}
+
+.poster-eyebrow {
+  font-size: 0.55rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--accent) 78%, #f6efe4);
+}
+
+.poster-title {
+  font-family: var(--vc-font-display);
+  font-weight: 600;
+  font-size: 1.02rem;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  color: var(--vc-cream);
+}
+
+.poster--sm .poster-title { font-size: 0.86rem; }
+.poster--lg .poster-title { font-size: 1.5rem; }
+
+.poster-meta {
+  font-size: 0.66rem;
+  color: var(--vc-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.poster-perf {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  height: 9px;
+  background-image: radial-gradient(circle 2.5px at 50% 50%, rgba(0, 0, 0, 0.9) 98%, transparent 100%);
+  background-size: 14px 9px;
+  background-repeat: repeat-x;
+  opacity: 0.7;
+}
+
+.poster-perf--top { top: 0; background-color: rgba(246, 239, 228, 0.1); }
+.poster-perf--bottom { bottom: 0; background-color: rgba(246, 239, 228, 0.1); }
+
+.poster-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.12), transparent 32%, transparent 70%, rgba(255, 255, 255, 0.05));
+  mix-blend-mode: screen;
+  opacity: 0.5;
+}

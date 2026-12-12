@@ -1,0 +1,301 @@
+<section class="vc-shell page page--tight">
+  @if (loading()) {
+    <div class="showtime-skeleton">
+      <div class="skeleton" style="height: 26px; width: 220px"></div>
+      <div class="skeleton" style="height: 56px; width: 62%"></div>
+      <div class="skeleton" style="height: 420px; width: 100%; border-radius: 18px"></div>
+    </div>
+  } @else if (notFound()) {
+    <div class="state-block">
+      <span class="state-glyph">✦</span>
+      <h3>That screening has left the building.</h3>
+      <p>The showtime may have been withdrawn. The rest of tonight's programme is still on.</p>
+      <a routerLink="/" class="vc-btn vc-btn--gold vc-btn--sm">Back to showtimes</a>
+    </div>
+  } @else if (error(); as failure) {
+    <div class="state-block state--error">
+      <span class="state-glyph">✕</span>
+      <h3>The house did not answer.</h3>
+      <p>{{ failure.message }}</p>
+      <span class="mono muted" style="font-size: 0.72rem">{{ failure.code }}</span>
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="load(true)">Try again</button>
+    </div>
+  } @else if (detail(); as show) {
+    <header class="show-head">
+      <a class="back-link" routerLink="/">← Programme</a>
+      <div class="show-head__grid">
+        <div class="show-poster" aria-hidden="true">
+          <app-poster
+            size="sm"
+            [title]="show.movie.title"
+            [accent]="show.movie.accentHex"
+            eyebrow="Now screening"
+            [meta]="show.movie.ageRating"
+          />
+        </div>
+
+        <div class="show-copy">
+          <span class="vc-eyebrow">{{ show.room.name }}</span>
+          <h1>{{ show.movie.title }}</h1>
+          @if (show.movie.tagline) {
+            <p class="show-tagline">{{ show.movie.tagline }}</p>
+          }
+          <div class="show-facts">
+            @if (stamp(); as when) {
+              <div class="show-fact">
+                <span class="kicker">Curtain</span>
+                <strong>{{ when.day }} · {{ when.time }}</strong>
+              </div>
+            }
+            <div class="show-fact">
+              <span class="kicker">Ends</span>
+              <strong>{{ dateTime(show.endsAt) }}</strong>
+            </div>
+            <div class="show-fact">
+              <span class="kicker">Per seat</span>
+              <strong class="gold">{{ money(show.priceCents) }}</strong>
+            </div>
+            <div class="show-fact">
+              <span class="kicker">Open seats</span>
+              <strong>{{ seatsRemaining() }}</strong>
+            </div>
+          </div>
+          @if (show.movie.ageRating) {
+            <span class="tag tag--muted">{{ show.movie.ageRating }}</span>
+          }
+        </div>
+      </div>
+    </header>
+
+    @if (saleClosed()) {
+      <div class="state-block state--error" style="margin-bottom: 1.4rem">
+        <span class="state-glyph">✕</span>
+        <h3>This screening is no longer on sale.</h3>
+        <p>Pick another time from tonight's programme.</p>
+        <a routerLink="/" class="vc-btn vc-btn--ghost vc-btn--sm">See showtimes</a>
+      </div>
+    }
+
+    <div class="seat-layout">
+      <div class="seat-stage panel" [class.is-refreshing]="refreshing()">
+        <div class="seat-stage__head">
+          <div>
+            <span class="kicker">Choose your seats</span>
+            <p class="seat-stage__hint">
+              Up to {{ maxSeats }} seats per order · aisles after every fourth seat.
+            </p>
+          </div>
+          <div class="seat-legend" aria-hidden="true">
+            <span class="legend-item"><span class="legend-swatch is-free"></span>Free</span>
+            <span class="legend-item"><span class="legend-swatch is-selected"></span>Yours</span>
+            <span class="legend-item"><span class="legend-swatch is-blocked"></span>Taken</span>
+          </div>
+        </div>
+
+        <div class="screen-glow" aria-hidden="true">
+          <span class="screen-glow__bar"></span>
+          <span class="screen-glow__label">Screen</span>
+        </div>
+
+        <div class="seat-scroll">
+          <div class="seat-grid" role="group" aria-label="Seat map">
+            @for (row of show.seatMap; track row.row) {
+              <div class="seat-row">
+                <span class="seat-row__label" aria-hidden="true">{{ row.label }}</span>
+                <div class="seat-row__seats">
+                  @for (seat of row.seats; track seat.label) {
+                    <button
+                      type="button"
+                      class="seat"
+                      [class]="'seat is-' + markOf(seat)"
+                      [class.is-aisle]="seat.aisleAfter"
+                      [disabled]="seat.blocked || saleClosed() || buying()"
+                      [attr.aria-pressed]="markOf(seat) === 'selected'"
+                      [attr.aria-label]="
+                        seat.label + (seat.blocked ? ' taken' : markOf(seat) === 'selected' ? ' selected' : ' free')
+                      "
+                      (click)="toggleSeat(seat)"
+                    >
+                      <span class="seat__num">{{ seat.col }}</span>
+                    </button>
+                  }
+                </div>
+                <span class="seat-row__label" aria-hidden="true">{{ row.label }}</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <p class="seat-footnote">
+          Seats are held only when the ledger clears. If someone takes one first, the map refreshes and
+          we tell you which.
+        </p>
+      </div>
+
+      <aside class="till panel panel--pad">
+        <div class="panel-title">
+          <h2>Your order</h2>
+          @if (selected().length) {
+            <button type="button" class="vc-link-btn" (click)="clearSelection()">Clear</button>
+          }
+        </div>
+
+        @if (selectedSeats().length === 0) {
+          <div class="till-empty">
+            <span class="state-glyph">🎟</span>
+            <p>Tap seats on the map to start an order.</p>
+          </div>
+        } @else {
+          <div class="seat-chips">
+            @for (seat of selectedSeats(); track seat.label) {
+              <button
+                type="button"
+                class="seat-chip"
+                (click)="toggleSeat(seat)"
+                [attr.aria-label]="'Remove seat ' + seat.label"
+              >
+                {{ seat.label }} <span aria-hidden="true">×</span>
+              </button>
+            }
+          </div>
+          <p class="vc-hint">
+            {{ selected().length }} of {{ maxSeats }} seats · {{ money(show.priceCents) }} each
+          </p>
+        }
+
+        <dl class="till-totals">
+          <div class="till-total">
+            <dt>Seats</dt>
+            <dd>{{ money(totalCents()) }}</dd>
+          </div>
+          <div class="till-total till-total--grand">
+            <dt>Total</dt>
+            <dd>{{ money(totalCents()) }}</dd>
+          </div>
+        </dl>
+
+        @if (api.signedIn()) {
+          <div class="wallet-strip" [class.is-short]="!canAfford()">
+            <span class="wallet-strip__coin" aria-hidden="true"></span>
+            <span class="wallet-strip__label">Wallet</span>
+            <strong>{{ money(balance()) }}</strong>
+          </div>
+
+          @if (!canAfford()) {
+            <p class="shortfall">
+              Short by {{ money(totalCents() - balance()) }}. Add funds below and we'll retry the same
+              seats.
+            </p>
+          }
+        }
+
+        @if (limitNotice(); as notice) {
+          <p class="limit-notice">{{ notice }}</p>
+        }
+
+        @if (purchaseError(); as failure) {
+          <div class="purchase-error">
+            <div class="error-line">
+              <span class="code-tag">{{ failure.code }}</span>
+              <span>{{ failure.message }}</span>
+            </div>
+
+            @if (failure.code === 'INSUFFICIENT_FUNDS') {
+              <button
+                type="button"
+                class="vc-btn vc-btn--gold vc-btn--sm"
+                [disabled]="toppingUp() || buying()"
+                (click)="topUpAndRetry()"
+              >
+                @if (toppingUp()) {
+                  <span class="spinner" aria-hidden="true"></span>
+                  Adding funds…
+                } @else {
+                  Add {{ money(topUpAmount()) }} &amp; retry
+                }
+              </button>
+            } @else if (failure.code === 'SEAT_TAKEN') {
+              <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="load(false)">
+                Refresh the map
+              </button>
+            }
+          </div>
+        }
+
+        @if (requiresLogin) {
+          <a
+            class="vc-btn vc-btn--gold vc-btn--block"
+            [routerLink]="['/login']"
+            [queryParams]="{ returnUrl: '/showtime/' + showtimeId }"
+          >
+            Sign in to hold seats <span class="vc-btn__icon" aria-hidden="true">→</span>
+          </a>
+          <p class="vc-hint vc-hint--center">
+            You can browse the map without an account. The wallet opens after sign-in.
+          </p>
+        } @else {
+          <button
+            type="button"
+            class="vc-btn vc-btn--gold vc-btn--block"
+            [disabled]="buying() || !selected().length || saleClosed()"
+            (click)="buy()"
+          >
+            @if (buying()) {
+              <span class="spinner" aria-hidden="true"></span>
+              Holding your seats…
+            } @else {
+              Hold {{ selected().length || 0 }} seat{{ selected().length === 1 ? '' : 's' }}
+              <span class="vc-btn__icon" aria-hidden="true">→</span>
+            }
+          </button>
+        }
+      </aside>
+    </div>
+
+    @if (reveal(); as order) {
+      <div class="modal-backdrop" (click)="dismissReveal()">
+        <div class="modal reveal" (click)="$event.stopPropagation()">
+          <div class="reveal__head">
+            <span class="vc-eyebrow">Your tickets</span>
+            <h2>{{ order.tickets?.[0]?.movie || show.movie.title }}</h2>
+            <p class="dim">
+              {{ order.tickets?.length || 0 }} seat(s) · {{ money(order.totalCents) }} · order
+              <span class="mono">{{ order.id.slice(0, 8) }}</span>
+            </p>
+          </div>
+
+          <div class="reveal__stubs">
+            @for (ticket of order.tickets ?? []; track ticket.id; let index = $index) {
+              <article class="ticket reveal-ticket" [style.--accent]="ticket.accentHex" [style.animation-delay.ms]="index * 90">
+                <div class="ticket__body">
+                  <span class="ticket__kicker">{{ ticket.room }}</span>
+                  <strong class="ticket__movie">{{ ticket.movie }}</strong>
+                  <span class="ticket__seat">{{ ticket.seat }}</span>
+                  <span class="ticket__time">{{ dateTime(ticket.startsAt) }}</span>
+                </div>
+                <div class="ticket__butt">
+                  <span class="ticket__admit">Admit one</span>
+                  <code class="qr-plate">{{ ticket.qrToken }}</code>
+                </div>
+                <span class="ticket__tear" aria-hidden="true"></span>
+              </article>
+            }
+          </div>
+
+          <p class="vc-hint">
+            Screenshot or keep this — the code block is your scan token. Each ticket admits one.
+          </p>
+
+          <div class="reveal__actions">
+            <a class="vc-btn vc-btn--gold vc-btn--sm" [routerLink]="['/orders', order.id]">
+              View order
+            </a>
+            <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="dismissReveal()">
+              Keep browsing
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  }
+</section>

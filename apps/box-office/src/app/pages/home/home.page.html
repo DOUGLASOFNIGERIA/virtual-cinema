@@ -1,0 +1,269 @@
+<section class="hero" [style.--accent]="hero()?.accentHex || '#e9b44c'">
+  <div class="hero-halo" aria-hidden="true"></div>
+  <div class="hero-strips" aria-hidden="true"></div>
+
+  <div class="vc-shell hero-grid">
+    <div class="hero-copy">
+      <span class="vc-eyebrow">Tonight at the cinema</span>
+
+      @if (loading() && !hero()) {
+        <div class="hero-skeleton">
+          <div class="skeleton" style="height: 62px; width: 70%"></div>
+          <div class="skeleton" style="height: 20px; width: 90%"></div>
+          <div class="skeleton" style="height: 20px; width: 52%"></div>
+          <div class="skeleton" style="height: 46px; width: 240px; border-radius: 999px"></div>
+        </div>
+      } @else if (error() && !hero()) {
+        <h1 class="hero-title">The projector is warming up.</h1>
+        <p class="hero-tagline">
+          We could not reach the box office just now. {{ error() }}
+        </p>
+        <div class="hero-actions">
+          <button type="button" class="vc-btn vc-btn--gold" (click)="retry()">Try again</button>
+        </div>
+      } @else if (hero(); as film) {
+        <h1 class="hero-title">{{ film.title }}</h1>
+        <p class="hero-tagline">{{ film.tagline }}</p>
+
+        <div class="hero-chips">
+          @for (slug of film.genres; track slug) {
+            <span class="tag">{{ genreLabel(slug) }}</span>
+          }
+          <span class="tag tag--muted">{{ film.releaseYear }}</span>
+          <span class="tag tag--muted">{{ durationLabel(film.runtimeMinutes) }}</span>
+          <span class="tag tag--muted">{{ film.ageRating }}</span>
+          @if (film.criticScore !== null) {
+            <span class="tag tag--gold">★ {{ film.criticScore }} critics</span>
+          }
+        </div>
+
+        <p class="hero-synopsis">{{ film.synopsis }}</p>
+
+        <div class="hero-actions">
+          @if (heroFacts()?.nextId; as nextId) {
+            <a class="vc-btn vc-btn--gold" [routerLink]="['/showtime', nextId]">
+              Choose seats <span class="vc-btn__icon" aria-hidden="true">→</span>
+            </a>
+          }
+          <button type="button" class="vc-btn vc-btn--ghost" (click)="scrollToLineup()">
+            All screenings
+          </button>
+        </div>
+
+        <dl class="hero-facts">
+          <div>
+            <dt>Screenings tonight</dt>
+            <dd>{{ heroFacts()?.count ?? 0 }}</dd>
+          </div>
+          <div>
+            <dt>Seats from</dt>
+            <dd>{{ heroFacts()?.fromPrice !== null ? money(heroFacts()?.fromPrice) : '—' }}</dd>
+          </div>
+          <div>
+            <dt>Next curtain</dt>
+            <dd>
+              @if (heroFacts()?.next; as next) {
+                {{ next.time }} <span class="muted">· {{ next.day }}</span>
+              } @else {
+                Schedule soon
+              }
+            </dd>
+          </div>
+        </dl>
+      }
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      @if (hero(); as film) {
+        <app-poster
+          size="lg"
+          [title]="film.title"
+          [accent]="film.accentHex"
+          eyebrow="Now screening"
+          [meta]="film.ageRating + ' · ' + film.releaseYear"
+          [poster]="film.posterKey"
+        />
+        <span class="hero-stamp">Now<br />screening</span>
+        <span class="hero-spark hero-spark--1">✦</span>
+        <span class="hero-spark hero-spark--2">✦</span>
+      } @else {
+        <div class="hero-art-fallback"></div>
+      }
+    </div>
+  </div>
+</section>
+
+<section class="vc-shell lineup" id="lineup">
+  <div class="lineup-head">
+    <div>
+      <span class="kicker">The schedule</span>
+      <h2>What's on, and when</h2>
+      <p class="lineup-sub">
+        @if (totals().screenings) {
+          {{ totals().films }} films · {{ totals().screenings }} screenings ·
+          {{ totals().seats }} seats still open
+        } @else if (!loading() && !error()) {
+          Nothing matches that search yet.
+        }
+      </p>
+    </div>
+
+    <div class="lineup-tools">
+      <label class="search-field">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input
+          class="vc-input"
+          type="search"
+          placeholder="Search films, moods, titles…"
+          [value]="query()"
+          (input)="onSearch($event)"
+          aria-label="Search films and showtimes"
+        />
+      </label>
+    </div>
+  </div>
+
+  <div class="chip-row genre-row" role="group" aria-label="Filter by genre">
+    <button
+      type="button"
+      class="vc-chip"
+      [attr.aria-pressed]="genre() === ''"
+      (click)="clearAll()"
+    >
+      All genres
+    </button>
+    @for (slug of genres(); track slug) {
+      <button
+        type="button"
+        class="vc-chip"
+        [attr.aria-pressed]="genre() === slug"
+        (click)="toggleGenre(slug)"
+      >
+        {{ genreLabel(slug) }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="lineup-list">
+      @for (row of [1, 2, 3]; track row) {
+        <div class="film-row film-row--skeleton panel">
+          <div class="skeleton" style="width: 92px; aspect-ratio: 3 / 4; border-radius: 12px"></div>
+          <div class="stack" style="gap: 0.6rem">
+            <div class="skeleton" style="height: 22px; width: 40%"></div>
+            <div class="skeleton" style="height: 14px; width: 70%"></div>
+            <div class="skeleton" style="height: 54px; width: 100%"></div>
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="state-block state--error">
+      <span class="state-glyph">✕</span>
+      <h3>The box office did not answer.</h3>
+      <p>{{ error() }}</p>
+      @if (code()) {
+        <span class="mono muted" style="font-size: 0.72rem">{{ code() }}</span>
+      }
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="retry()">Retry the call</button>
+    </div>
+  } @else if (screenings().length === 0) {
+    <div class="state-block">
+      <span class="state-glyph">✦</span>
+      <h3>No screenings for “{{ query() || genre() }}”.</h3>
+      <p>Try another title, or clear the filters and browse the whole season.</p>
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="clearAll()">
+        Clear filters
+      </button>
+    </div>
+  } @else {
+    <div class="lineup-list" [class.is-refreshing]="refreshing()">
+      @for (group of screenings(); track group.movie.id; let index = $index) {
+        <article class="film-row panel" [style.animation-delay.ms]="index * 70">
+          <a class="film-row__poster" [routerLink]="['/showtime', group.times[0].showtime.id]" [attr.aria-label]="group.movie.title">
+            <app-poster
+              size="sm"
+              [title]="group.movie.title"
+              [accent]="group.movie.accentHex"
+              [meta]="group.movie.ageRating"
+              [poster]="group.movie.posterKey"
+            />
+          </a>
+
+          <div class="film-row__body">
+            <div class="film-row__head">
+              <div>
+                <h3>{{ group.movie.title }}</h3>
+                <div class="film-row__meta">
+                  <span>{{ group.card?.releaseYear || '—' }}</span>
+                  <span class="meta-dot">{{ durationLabel(group.movie.runtimeMinutes) }}</span>
+                  <span class="meta-dot">{{ group.movie.ageRating }}</span>
+                  @if (group.card?.criticScore != null) {
+                    <span class="meta-dot score">★ {{ group.card?.criticScore }}</span>
+                  }
+                </div>
+              </div>
+              <div class="film-row__genres">
+                @for (slug of group.card?.genres ?? []; track slug) {
+                  <span class="tag tag--muted">{{ genreLabel(slug) }}</span>
+                }
+              </div>
+            </div>
+
+            @if (group.movie.tagline) {
+              <p class="film-row__tagline">{{ group.movie.tagline }}</p>
+            }
+
+            <div class="times">
+              @for (time of group.times; track time.showtime.id) {
+                @if (time.soldOut) {
+                  <span class="time-chip is-soldout">
+                    <span class="time-chip__time">{{ time.stamp.time || 'TBA' }}</span>
+                    <span class="time-chip__day">{{ time.stamp.day }}</span>
+                    <span class="time-chip__room">{{ time.showtime.room?.name }}</span>
+                    <span class="time-chip__seats">Sold out</span>
+                  </span>
+                } @else {
+                  <a class="time-chip" [class.is-tight]="time.tight" [routerLink]="['/showtime', time.showtime.id]">
+                    <span class="time-chip__time">{{ time.stamp.time || 'TBA' }}</span>
+                    <span class="time-chip__day">{{ time.stamp.day }}</span>
+                    <span class="time-chip__room">{{ time.showtime.room?.name }}</span>
+                    <span class="time-chip__seats">{{ seatLabel(time.showtime.seatsRemaining) }}</span>
+                    <span class="time-chip__price">{{ money(time.showtime.priceCents) }}</span>
+                  </a>
+                }
+              }
+            </div>
+          </div>
+        </article>
+      }
+      <p class="lineup-footnote">
+        All prices are per seat. Aisles, wheelchair spaces and blocked seats are shown on the live map.
+      </p>
+    </div>
+  }
+</section>
+
+<section class="vc-shell promises">
+  <div class="promise panel panel--pad">
+    <span class="promise__glyph">🎟</span>
+    <div>
+      <h3>Reserve in the room</h3>
+      <p>Live seat maps straight from the house. Ten seats to an order, no double-booking.</p>
+    </div>
+  </div>
+  <div class="promise panel panel--pad">
+    <span class="promise__glyph">🍿</span>
+    <div>
+      <h3>Concessions to your seat</h3>
+      <p>Golden popcorn, cold yuzu, peonies and rings — buy, gift, or trade on the market.</p>
+    </div>
+  </div>
+  <div class="promise panel panel--pad">
+    <span class="promise__glyph">✦</span>
+    <div>
+      <h3>One wallet, one ledger</h3>
+      <p>Every ticket and top-up is a signed movement you can read back in the till.</p>
+    </div>
+  </div>
+</section>

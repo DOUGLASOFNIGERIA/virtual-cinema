@@ -1,0 +1,137 @@
+<section class="vc-shell page">
+  <header class="page-head">
+    <div class="page-head__copy">
+      <span class="vc-eyebrow">The season</span>
+      <h1>Every film on the reel</h1>
+      <p class="page-sub">
+        The full catalogue, with critics' marks, runtimes and the next screening in each room.
+        Hover a poster, pick a time, take a seat.
+      </p>
+    </div>
+    <div class="season-marks">
+      <div class="season-mark">
+        <span class="season-mark__value">{{ counts().films }}</span>
+        <span class="season-mark__label">films</span>
+      </div>
+      <div class="season-mark">
+        <span class="season-mark__value">{{ counts().withScreenings }}</span>
+        <span class="season-mark__label">now screening</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="catalog-tools panel panel--pad">
+    <label class="search-field grow">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input
+        class="vc-input"
+        type="search"
+        placeholder="Search the catalogue…"
+        [value]="query()"
+        (input)="onSearch($event)"
+        aria-label="Search the catalogue"
+      />
+    </label>
+    <label class="sort-field">
+      <span>Order</span>
+      <select class="vc-select" [value]="sort()" (change)="onSort($event)" aria-label="Sort films">
+        @for (option of sortOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  <div class="chip-row genre-row" role="group" aria-label="Filter by genre">
+    <button type="button" class="vc-chip" [attr.aria-pressed]="genre() === ''" (click)="clearAll()">All genres</button>
+    @for (slug of genres(); track slug) {
+      <button type="button" class="vc-chip" [attr.aria-pressed]="genre() === slug" (click)="toggleGenre(slug)">
+        {{ genreLabel(slug) }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="film-grid">
+      @for (placeholder of [1, 2, 3, 4, 5, 6]; track placeholder) {
+        <div class="film-card panel">
+          <div class="skeleton" style="aspect-ratio: 2 / 3; border-radius: 12px"></div>
+          <div class="skeleton" style="height: 18px; width: 70%"></div>
+          <div class="skeleton" style="height: 12px; width: 45%"></div>
+        </div>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="state-block state--error">
+      <span class="state-glyph">✕</span>
+      <h3>The catalogue did not answer.</h3>
+      <p>{{ error() }}</p>
+      @if (code()) {
+        <span class="mono muted" style="font-size: 0.72rem">{{ code() }}</span>
+      }
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="retry()">Retry</button>
+    </div>
+  } @else if (films().length === 0) {
+    <div class="state-block">
+      <span class="state-glyph">✦</span>
+      <h3>Nothing in that corner of the archive.</h3>
+      <p>No film matches “{{ query() || genreLabel(genre()) }}”. Clear the filters to see the whole season.</p>
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="clearAll()">Show everything</button>
+    </div>
+  } @else {
+    <div class="film-grid" [class.is-refreshing]="refreshing()">
+      @for (film of films(); track film.movie.id; let index = $index) {
+        <article class="film-card panel" [style.animation-delay.ms]="index * 60">
+          <div class="film-card__poster">
+            <app-poster
+              [title]="film.movie.title"
+              [accent]="film.movie.accentHex"
+              [meta]="film.movie.ageRating + ' · ' + film.movie.releaseYear"
+              [poster]="film.movie.posterKey"
+            />
+            @if (film.movie.criticScore !== null) {
+              <span class="film-card__score">★ {{ film.movie.criticScore }}</span>
+            }
+            @if (film.next) {
+              <span class="film-card__badge">{{ nextLabel(film) }}</span>
+            }
+          </div>
+
+          <div class="film-card__body">
+            <h2>{{ film.movie.title }}</h2>
+            <p class="film-card__tagline">{{ film.movie.tagline }}</p>
+
+            <div class="film-card__meta">
+              <span>{{ durationLabel(film.movie.runtimeMinutes) }}</span>
+              <span class="meta-dot">{{ film.movie.releaseYear }}</span>
+              <span class="meta-dot">{{ film.movie.ageRating }}</span>
+            </div>
+
+            <div class="film-card__genres">
+              @for (slug of film.movie.genres; track slug) {
+                <span class="tag tag--muted">{{ genreLabel(slug) }}</span>
+              }
+            </div>
+
+            <div class="film-card__foot">
+              @if (film.next) {
+                <div class="film-card__next">
+                  <span class="kicker">Next</span>
+                  <strong>{{ nextLabel(film) }}</strong>
+                  <span class="muted">{{ money(film.next.priceCents) }} · {{ film.next.room.name }}</span>
+                </div>
+                <a class="vc-btn vc-btn--gold vc-btn--sm" [routerLink]="['/showtime', film.next.id]">Seats</a>
+              } @else {
+                <div class="film-card__next">
+                  <span class="kicker">Schedule</span>
+                  <strong>Not screening yet</strong>
+                  <span class="muted">Check back for the next run.</span>
+                </div>
+              }
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,74 @@
+<section class="vc-shell page order-detail-page">
+  <a class="back-link" routerLink="/orders">← Back to orders</a>
+
+  @if (loading()) {
+    <div class="panel"><div class="skeleton" style="height:28px; margin-bottom:12px"></div><div class="skeleton" style="height:14px; width:60%"></div></div>
+  } @else if (error()) {
+    <div class="state-block state--error">
+      <h3>That order did not answer.</h3>
+      <p>{{ error()?.message }}</p>
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="load()">Retry</button>
+    </div>
+  } @else if (order(); as o) {
+    <header class="order-head panel panel--pad">
+      <div>
+        <span class="vc-eyebrow">Order</span>
+        <h1>{{ titleCase(o.kind) }}</h1>
+        <p class="muted mono">{{ o.id }}</p>
+      </div>
+      <span class="tag">{{ o.status }}</span>
+    </header>
+
+    <div class="summary-grid">
+      <div class="summary panel">
+        <span class="kicker">Subtotal</span>
+        <strong>{{ money(o.subtotalCents) }}</strong>
+      </div>
+      <div class="summary panel">
+        <span class="kicker">Fees &amp; tax</span>
+        <strong>{{ money(o.feeCents) }}</strong>
+      </div>
+      <div class="summary panel summary--grand">
+        <span class="kicker">Total</span>
+        <strong class="price">{{ money(o.totalCents) }}</strong>
+      </div>
+      <div class="summary panel">
+        <span class="kicker">Placed</span>
+        <strong class="small">{{ dateTime(o.createdAt) }}</strong>
+      </div>
+    </div>
+
+    @if (o.tickets && o.tickets.length) {
+      <section class="section">
+        <div class="section-head"><h2>Tickets</h2><span class="muted">{{ o.tickets.length }} in this order</span></div>
+        <div class="ticket-list">
+          @for (ticket of o.tickets; track ticket.id; let index = $index) {
+            <article class="ticket panel" [style.animation-delay.ms]="index * 60">
+              <div class="ticket__tear" aria-hidden="true"></div>
+              <div class="ticket__body">
+                <span class="ticket__kicker">Admit one · {{ ticket.room }}</span>
+                <div class="ticket__movie">{{ ticket.movie }}</div>
+                <div class="ticket__time">
+                  @if (stamp(ticket.startsAt).valid) {
+                    {{ stamp(ticket.startsAt).day }} · {{ stamp(ticket.startsAt).time }}
+                  } @else { {{ ticket.startsAt }} }
+                </div>
+                <div class="ticket__seat">Seat {{ ticket.seat }} · {{ ticket.room }}</div>
+              </div>
+              <div class="ticket__butt" aria-hidden="true">
+                <span class="ticket__admit">Virtual Cinema</span>
+                <span class="code-tag mono">{{ ticket.qrToken.slice(0, 12) }}</span>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+    } @else {
+      <div class="state-block panel" style="margin-top:1.5rem;">
+        <h3>No tickets in this order</h3>
+        <p class="muted">Concessions, market and gift orders don't carry seats.</p>
+        <a class="vc-btn vc-btn--ghost vc-btn--sm" routerLink="/shop">Buy something tasty</a>
+      </div>
+    }
+  }
+</section>

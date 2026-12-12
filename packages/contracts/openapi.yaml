@@ -1,0 +1,1175 @@
+openapi: 3.1.0
+info:
+  title: Virtual Cinema API
+  version: 1.0.0
+  description: |
+    One product, three services. The browser talks to all of them directly;
+    every service verifies the same RS256 access token issued by identity.
+
+    * `identity` (Django) owns accounts, email verification and sessions.
+    * `boxoffice` (PHP) owns the catalog, screenings, tickets, wallet,
+      concessions, the resale market and gifts.
+    * `realtime` (Go) owns watch parties, presence, invites and chat.
+
+    All amounts are integer minor units (US cents). All timestamps are
+    RFC 3339 / ISO 8601 UTC.
+
+servers:
+  - url: http://127.0.0.1:8000
+    description: identity (local)
+  - url: http://127.0.0.1:8081
+    description: boxoffice (local)
+  - url: http://127.0.0.1:8080
+    description: realtime (local)
+
+tags:
+  - name: Auth
+  - name: Catalog
+  - name: Screenings
+  - name: Commerce
+  - name: Parties
+  - name: Realtime
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ---------------------------------------------------------------- identity
+  /api/v1/auth/signup:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Create an account and email a six digit code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, displayName]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10 }
+                displayName: { type: string, minLength: 2, maxLength: 60 }
+                handle: { type: string, pattern: '^[a-z0-9_]{3,24}$' }
+                timezone: { type: string, default: Africa/Lagos }
+      responses:
+        "201":
+          description: Accepted. The same shape is returned for an existing address.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userId: { type: [string, "null"], format: uuid }
+                  email: { type: string }
+                  emailSent: { type: boolean }
+                  message: { type: string }
+                  devCode:
+                    type: string
+                    description: Development only, when DEV_EXPOSE_CODES is on.
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/verify-email:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Consume the email code and open a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                userId: { type: string, format: uuid }
+                email: { type: string, format: email }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        "200":
+          description: Session issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/resend-code:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Re-issue a verification code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "200":
+          description: Always the same shape, to avoid account enumeration.
+        "429": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200":
+          description: Session issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403":
+          description: Unverified email or suspended account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Rotate a refresh token
+      description: Reuse of a spent token revokes the whole token family.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        "200":
+          description: New pair
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Sign out and denylist the access token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken: { type: string }
+      responses:
+        "200": { description: Signed out }
+
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [Auth]
+      summary: Update display name, timezone or avatar key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: { type: string }
+                timezone: { type: string }
+                avatarKey: { type: string }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+
+  /api/v1/auth/password/forgot:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Start a password reset
+      responses:
+        "200": { description: Same response whether or not the account exists }
+
+  /api/v1/auth/password/reset:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Finish a password reset with the emailed code
+      responses:
+        "200": { description: Password changed }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/password/change:
+    post:
+      tags: [Auth]
+      summary: Change a password while signed in
+      responses:
+        "200": { description: Password changed, other sessions revoked }
+
+  /api/v1/auth/handle-available:
+    get:
+      tags: [Auth]
+      security: []
+      summary: Check handle availability
+      parameters:
+        - in: query
+          name: handle
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Availability
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  handle: { type: string }
+                  available: { type: boolean }
+
+  # ---------------------------------------------------------------- catalog
+  /api/v1/movies:
+    get:
+      tags: [Catalog]
+      security: []
+      summary: Browse and search the catalog
+      parameters:
+        - { in: query, name: query, schema: { type: string } }
+        - { in: query, name: genre, schema: { type: string } }
+        - { in: query, name: sort, schema: { type: string, enum: [featured, newest, rating, title, runtime] } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
+      responses:
+        "200":
+          description: A page of films
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MoviePage" }
+
+  /api/v1/movies/{idOrSlug}:
+    get:
+      tags: [Catalog]
+      security: []
+      summary: One film and its screenings
+      parameters:
+        - { in: path, name: idOrSlug, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  movie: { $ref: "#/components/schemas/Movie" }
+                  showtimes:
+                    type: array
+                    items: { $ref: "#/components/schemas/Showtime" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  # -------------------------------------------------------------- screenings
+  /api/v1/showtimes:
+    get:
+      tags: [Screenings]
+      security: []
+      summary: Upcoming screenings
+      parameters:
+        - { in: query, name: limit, schema: { type: integer, default: 20 } }
+        - { in: query, name: movieId, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Showtime" }
+
+  /api/v1/showtimes/{id}:
+    get:
+      tags: [Screenings]
+      security: []
+      summary: A screening with its live seat map
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  showtime: { $ref: "#/components/schemas/ShowtimeDetail" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  # --------------------------------------------------------------- commerce
+  /api/v1/orders/tickets:
+    post:
+      tags: [Commerce]
+      summary: Buy seats for a screening
+      description: Requires an `Idempotency-Key` header. Replaying it returns the original order.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [showtimeId, seats]
+              properties:
+                showtimeId: { type: string, format: uuid }
+                seats:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: object
+                    required: [row, col]
+                    properties:
+                      row: { type: integer }
+                      col: { type: integer }
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  order: { $ref: "#/components/schemas/Order" }
+                  replayed: { type: boolean }
+        "402": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/v1/orders:
+    get:
+      tags: [Commerce]
+      summary: The signed-in user's orders
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Order" }
+
+  /api/v1/orders/{id}:
+    get:
+      tags: [Commerce]
+      summary: One order with its tickets
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  order: { $ref: "#/components/schemas/Order" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/wallet:
+    get:
+      tags: [Commerce]
+      summary: Wallet balance
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  wallet: { $ref: "#/components/schemas/Wallet" }
+
+  /api/v1/wallet/topup:
+    post:
+      tags: [Commerce]
+      summary: Credit the wallet from the treasury
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amountCents]
+              properties:
+                amountCents: { type: integer, minimum: 500, maximum: 500000 }
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  wallet: { $ref: "#/components/schemas/Wallet" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/v1/wallet/transactions:
+    get:
+      tags: [Commerce]
+      summary: Wallet ledger movements
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Transaction" }
+
+  /api/v1/shop:
+    get:
+      tags: [Commerce]
+      security: []
+      summary: Concessions and collectibles catalog
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ShopCard" }
+
+  /api/v1/shop/buy:
+    post:
+      tags: [Commerce]
+      summary: Buy an item from the shop
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku]
+              properties:
+                sku: { type: string }
+                quantity: { type: integer, minimum: 1, maximum: 10, default: 1 }
+      responses:
+        "201":
+          description: Purchased; the items are now in inventory
+        "402": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/v1/shop/inventory:
+    get:
+      tags: [Commerce]
+      summary: Items owned by the signed-in user
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/InventoryItem" }
+
+  /api/v1/market:
+    get:
+      tags: [Commerce]
+      security: []
+      summary: Live resale offers
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/MarketListing" }
+
+  /api/v1/market/mine:
+    get:
+      tags: [Commerce]
+      summary: The signed-in user's listings
+      responses:
+        "200": { description: Listings }
+
+  /api/v1/market/listings:
+    post:
+      tags: [Commerce]
+      summary: List an owned item for resale
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inventoryItemId, priceCents]
+              properties:
+                inventoryItemId: { type: string, format: uuid }
+                priceCents: { type: integer, minimum: 1 }
+      responses:
+        "201": { description: Listed }
+
+  /api/v1/market/listings/{id}/buy:
+    post:
+      tags: [Commerce]
+      summary: Buy a resale listing
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { description: Purchased }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/v1/market/listings/{id}:
+    delete:
+      tags: [Commerce]
+      summary: Withdraw a listing
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Withdrawn }
+
+  /api/v1/gifts/received:
+    get:
+      tags: [Commerce]
+      summary: Gifts received
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ReceivedGift" }
+
+  /api/v1/gifts:
+    post:
+      tags: [Commerce]
+      summary: Send a gift to another member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toHandle]
+              properties:
+                toHandle: { type: string }
+                sku: { type: string }
+                inventoryItemId: { type: string, format: uuid }
+                message: { type: string, maxLength: 240 }
+                partyId: { type: string, format: uuid }
+      responses:
+        "201": { description: Gift sent }
+
+  # ---------------------------------------------------------------- parties
+  /api/v1/parties:
+    get:
+      tags: [Parties]
+      summary: Parties the signed-in user belongs to
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  parties:
+                    type: array
+                    items: { $ref: "#/components/schemas/Party" }
+    post:
+      tags: [Parties]
+      summary: Open a watch party
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, maxLength: 80 }
+                movieId: { type: string, format: uuid }
+                showtimeId: { type: string, format: uuid }
+                visibility: { type: string, enum: [private, friends], default: private }
+                maxGuests: { type: integer, minimum: 2, maximum: 50, default: 8 }
+                startsAt: { type: string, format: date-time }
+      responses:
+        "201":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/v1/parties/join:
+    post:
+      tags: [Parties]
+      summary: Join a party by invite code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, minLength: 8, maxLength: 8 }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/parties/{id}:
+    get:
+      tags: [Parties]
+      summary: Party detail with roster
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/v1/parties/{id}/join:
+    post:
+      tags: [Parties]
+      summary: Join a party by id
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/v1/parties/{id}/leave:
+    post:
+      tags: [Parties]
+      summary: Leave a party (hosts must end it instead)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Left }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/v1/parties/{id}/status:
+    post:
+      tags: [Parties]
+      summary: Host-only state transition
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [live, ended, cancelled] }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+
+  /api/v1/parties/{id}/messages:
+    get:
+      tags: [Parties]
+      summary: Chat transcript, newest page first
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: before, schema: { type: integer, default: 0 } }
+        - { in: query, name: limit, schema: { type: integer, default: 50 } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items: { $ref: "#/components/schemas/ChatMessage" }
+                  nextBefore: { type: integer }
+
+  /api/v1/parties/{id}/presence:
+    get:
+      tags: [Parties]
+      summary: Who is in the room
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: array
+                    items: { $ref: "#/components/schemas/PresenceMember" }
+
+  /api/v1/parties/{id}/invites:
+    post:
+      tags: [Parties]
+      summary: Create an invitation link
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                label: { type: string }
+                ttlHours: { type: integer, maximum: 720 }
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invite: { $ref: "#/components/schemas/Invite" }
+                  link: { type: string, example: /join/abc123 }
+
+  /api/v1/invites/{token}:
+    get:
+      tags: [Parties]
+      security: []
+      summary: Preview an invitation without signing in
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitePreview" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/invites/{token}/accept:
+    post:
+      tags: [Parties]
+      summary: Accept an invitation
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+
+  /api/v1/me/activity:
+    get:
+      tags: [Parties]
+      summary: Recent activity for the signed-in user
+      responses:
+        "200":
+          description: Activity feed
+
+  # ---------------------------------------------------------------- realtime
+  /ws/parties/{id}:
+    get:
+      tags: [Realtime]
+      summary: Party WebSocket
+      description: |
+        Authenticate with `?access_token=`. Client frames are JSON objects with
+        a `type` of `chat`, `gift`, `reaction`, `typing`, `playback` or `ping`.
+        Server frames: `ready`, `presence`, `chat`, `reaction`, `playback`,
+        `cursor`, `pong`, `error`.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: access_token, required: true, schema: { type: string } }
+      responses:
+        "101": { description: Switching protocols }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: { type: string }
+      description: Client-generated key. Replaying it returns the original result.
+
+  responses:
+    Error:
+      description: Error envelope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: SEAT_TAKEN }
+            message: { type: string }
+            details:
+              type: object
+              additionalProperties: true
+
+    User:
+      type: object
+      required: [id, email, handle, displayName, role, status, emailVerified]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        handle: { type: string }
+        displayName: { type: string }
+        role: { type: string, enum: [member, staff, admin] }
+        status: { type: string }
+        timezone: { type: string }
+        emailVerified: { type: boolean }
+        avatarKey: { type: [string, "null"] }
+        createdAt: { type: [string, "null"], format: date-time }
+
+    Session:
+      type: object
+      required: [accessToken, refreshToken, tokenType, user]
+      properties:
+        accessToken: { type: string }
+        accessTokenExpiresAt: { type: string, format: date-time }
+        accessTokenExpiresIn: { type: integer, description: Seconds }
+        refreshToken: { type: string }
+        refreshTokenExpiresAt: { type: string, format: date-time }
+        tokenType: { type: string, const: Bearer }
+        user: { $ref: "#/components/schemas/User" }
+
+    Movie:
+      type: object
+      required: [id, slug, title]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        tagline: { type: string }
+        synopsis: { type: string }
+        synopsisFull: { type: string }
+        releaseYear: { type: integer }
+        runtimeMinutes: { type: integer }
+        ageRating: { type: string }
+        criticScore: { type: [integer, "null"] }
+        posterKey: { type: [string, "null"] }
+        backdropKey: { type: [string, "null"] }
+        accentHex: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+        isFeatured: { type: boolean }
+        genres:
+          type: array
+          items: { type: string }
+
+    MoviePage:
+      type: object
+      required: [items, hasMore, page, limit]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Movie" }
+        hasMore: { type: boolean }
+        query: { type: string }
+        genre: { type: string }
+        sort: { type: string }
+        page: { type: integer }
+        limit: { type: integer }
+        cached:
+          type: boolean
+          description: True when the edge layer served this page.
+
+    Showtime:
+      type: object
+      required: [id, startsAt, priceCents, currency, room, movie]
+      properties:
+        id: { type: string, format: uuid }
+        startsAt: { type: string }
+        priceCents: { type: integer }
+        currency: { type: string }
+        seatsTotal: { type: integer }
+        seatsSold: { type: integer }
+        seatsRemaining: { type: integer }
+        status: { type: string }
+        room:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            kind: { type: string }
+        movie: { $ref: "#/components/schemas/Movie" }
+
+    ShowtimeDetail:
+      allOf:
+        - $ref: "#/components/schemas/Showtime"
+        - type: object
+          properties:
+            endsAt: { type: string }
+            streamUrl: { type: [string, "null"] }
+            seatMap:
+              type: array
+              items:
+                type: object
+                properties:
+                  row: { type: integer }
+                  label: { type: string }
+                  seats:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        row: { type: integer }
+                        col: { type: integer }
+                        label: { type: string }
+                        blocked: { type: boolean }
+                        aisleAfter: { type: boolean }
+
+    Wallet:
+      type: object
+      properties:
+        accountId: { type: string, format: uuid }
+        balanceCents: { type: integer }
+        currency: { type: string }
+
+    Transaction:
+      type: object
+      properties:
+        txId: { type: string, format: uuid }
+        kind: { type: string }
+        memo: { type: string }
+        amountCents: { type: integer }
+        balanceAfterCents: { type: integer }
+        createdAt: { type: string }
+
+    Ticket:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        seat: { type: string, example: A4 }
+        row: { type: integer }
+        col: { type: integer }
+        qrToken: { type: string }
+        status: { type: string }
+        movie: { type: string }
+        movieSlug: { type: string }
+        accentHex: { type: string }
+        room: { type: string }
+        roomKind: { type: string }
+        startsAt: { type: string }
+
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [tickets, shop, market] }
+        status: { type: string }
+        subtotalCents: { type: integer }
+        feeCents: { type: integer }
+        totalCents: { type: integer }
+        currency: { type: string }
+        createdAt: { type: string }
+        ticketCount: { type: integer }
+        tickets:
+          type: array
+          items: { $ref: "#/components/schemas/Ticket" }
+
+    ShopCard:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [popcorn, drink, flower, ring] }
+        description: { type: string }
+        glyph: { type: string }
+        rarity: { type: string }
+        priceCents: { type: integer }
+        isGolden: { type: boolean }
+        isGiftable: { type: boolean }
+        isResellable: { type: boolean }
+        resaleFloorCents: { type: integer }
+        stock: { type: [integer, "null"] }
+
+    InventoryItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        serial: { type: string }
+        status: { type: string }
+        acquiredVia: { type: string }
+        acquiredForCents: { type: integer }
+        createdAt: { type: string }
+        catalog: { $ref: "#/components/schemas/ShopCard" }
+
+    MarketListing:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        priceCents: { type: integer }
+        seller:
+          type: object
+          properties:
+            handle: { type: string }
+            displayName: { type: string }
+        createdAt: { type: string }
+        expiresAt: { type: string }
+        serial: { type: string }
+        catalog: { $ref: "#/components/schemas/ShopCard" }
+
+    ReceivedGift:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        message: { type: string }
+        partyId: { type: [string, "null"] }
+        createdAt: { type: string }
+        catalog:
+          type: object
+          properties:
+            name: { type: string }
+            kind: { type: string }
+            glyph: { type: string }
+            rarity: { type: string }
+        from:
+          type: object
+          properties:
+            handle: { type: string }
+            displayName: { type: string }
+
+    Party:
+      type: object
+      required: [id, title, inviteCode, status, hostId, memberCount]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        inviteCode: { type: string, example: K7M2XQ9P }
+        visibility: { type: string }
+        status: { type: string, enum: [scheduled, live, ended, cancelled] }
+        maxGuests: { type: integer }
+        hostId: { type: string, format: uuid }
+        hostName: { type: string }
+        movie: { $ref: "#/components/schemas/Movie" }
+        showtimeId: { type: [string, "null"], format: uuid }
+        startsAt: { type: [string, "null"], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string }
+        role: { type: string, enum: [host, guest] }
+        memberCount: { type: integer }
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/PartyMember" }
+
+    PartyMember:
+      type: object
+      properties:
+        userId: { type: string, format: uuid }
+        handle: { type: string }
+        displayName: { type: string }
+        role: { type: string }
+        joinedAt: { type: string }
+        lastSeenAt: { type: string }
+
+    Invite:
+      type: object
+      properties:
+        token: { type: string }
+        partyId: { type: string, format: uuid }
+        inviterId: { type: string, format: uuid }
+        email: { type: [string, "null"] }
+        label: { type: [string, "null"] }
+        maxUses: { type: integer }
+        uses: { type: integer }
+        expiresAt: { type: string }
+        createdAt: { type: string }
+
+    InvitePreview:
+      type: object
+      properties:
+        partyId: { type: string, format: uuid }
+        title: { type: string }
+        hostName: { type: string }
+        status: { type: string }
+        movie: { $ref: "#/components/schemas/Movie" }
+        expiresAt: { type: string }
+        valid: { type: boolean }
+
+    ChatMessage:
+      type: object
+      properties:
+        id: { type: string }
+        partyId: { type: string }
+        seq: { type: integer }
+        author:
+          type: object
+          properties:
+            userId: { type: string }
+            handle: { type: string }
+            displayName: { type: string }
+        kind: { type: string, enum: [text, gift, system] }
+        body: { type: string }
+        gift: { type: object, additionalProperties: true }
+        createdAt: { type: string }
+
+    PresenceMember:
+      type: object
+      properties:
+        userId: { type: string }
+        handle: { type: string }
+        displayName: { type: string }
+        state: { type: string, enum: [here, away] }
+        lastSeenAt: { type: string }

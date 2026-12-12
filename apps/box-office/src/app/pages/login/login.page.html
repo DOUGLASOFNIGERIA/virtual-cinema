@@ -1,0 +1,118 @@
+<section class="login vc-shell">
+  <aside class="login-editor" aria-hidden="false">
+    <span class="vc-eyebrow">Members &amp; guests</span>
+    <h1>The house<br />is open.</h1>
+    <p class="login-lede">
+      Sign in to hold seats, carry a running tab at the concession stand, and trade golden popcorn
+      with the rest of the balcony.
+    </p>
+
+    <div class="login-ticket" aria-hidden="true">
+      <div class="login-ticket__main">
+        <span class="kicker">Admit one</span>
+        <strong>Virtual Cinema</strong>
+        <span class="mono">Seat A1 · Row 1 · Tonight</span>
+      </div>
+      <div class="login-ticket__butt">
+        <span class="mono">NO. 00412</span>
+        <span class="login-ticket__perf"></span>
+        <span class="mono">BOX OFFICE</span>
+      </div>
+    </div>
+
+    <ul class="login-notes">
+      <li><span>✦</span> One wallet across tickets, concessions and resale.</li>
+      <li><span>✦</span> Seats are held the moment the ledger clears.</li>
+      <li><span>✦</span> Members can gift flowers, rings and golden popcorn.</li>
+    </ul>
+  </aside>
+
+  <div class="login-panel panel panel--pad vc-animate-up">
+    <div class="login-panel__head">
+      <span class="kicker">Box office access</span>
+      <h2>Sign in</h2>
+      <p class="dim">Use a member account, or fill in the demo guest below.</p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <label class="vc-field">
+        <span>Email</span>
+        <input
+          class="vc-input"
+          type="email"
+          formControlName="email"
+          autocomplete="username"
+          placeholder="you@virtualcinema.example"
+          [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+        />
+      </label>
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <p class="vc-error">A valid email address is required.</p>
+      }
+
+      <label class="vc-field">
+        <span>Password</span>
+        <span class="password-wrap">
+          <input
+            class="vc-input"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="current-password"
+            placeholder="••••••••"
+          />
+          <button
+            type="button"
+            class="password-toggle"
+            (click)="showPassword.set(!showPassword())"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+          >
+            {{ showPassword() ? 'Hide' : 'Show' }}
+          </button>
+        </span>
+      </label>
+      @if (form.controls.password.touched && form.controls.password.invalid) {
+        <p class="vc-error">Your password is required.</p>
+      }
+
+      @if (error(); as failure) {
+        <div class="login-error">
+          <span class="code-tag">{{ failure.code }}</span>
+          <span>{{ failure.message }}</span>
+        </div>
+      }
+
+      <button type="submit" class="vc-btn vc-btn--gold vc-btn--block login-submit" [disabled]="loading()">
+        @if (loading()) {
+          <span class="spinner" aria-hidden="true"></span>
+          Checking the ledger…
+        } @else {
+          Enter the cinema <span class="vc-btn__icon" aria-hidden="true">→</span>
+        }
+      </button>
+    </form>
+
+    <div class="demo-block">
+      <div class="spread">
+        <span class="kicker">Demo accounts</span>
+        <button type="button" class="vc-link-btn" (click)="fillDemo('ada')">Quick-fill ada</button>
+      </div>
+      <div class="demo-grid">
+        @for (account of demo; track account.handle) {
+          <button type="button" class="demo-chip" (click)="fillDemo(account.handle)">
+            <span class="demo-chip__name">{{ account.name }}</span>
+            <span class="demo-chip__handle">&#64;{{ account.handle }}</span>
+            <span class="demo-chip__note">{{ account.note }}</span>
+          </button>
+        }
+      </div>
+      <p class="vc-hint">
+        Password for every demo account is <span class="mono">Cinema!2345</span>. All are email-verified.
+      </p>
+    </div>
+
+    <div class="login-foot">
+      <a routerLink="/">← Back to the schedule</a>
+      <a routerLink="/films">Browse the season</a>
+    </div>
+  </div>
+</section>
