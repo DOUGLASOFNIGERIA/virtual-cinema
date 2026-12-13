@@ -2,7 +2,8 @@
 import { api } from "./api";
 
 const router = createRouter({
-  history: createWebHistory(),
+  // BASE_URL is "/" in dev and "/party/" when built into the unified site.
+  history: createWebHistory(import.meta.env.BASE_URL),
   scrollBehavior() {
     return { top: 0 };
   },

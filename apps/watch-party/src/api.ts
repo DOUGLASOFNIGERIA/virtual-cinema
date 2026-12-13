@@ -6,7 +6,9 @@ const STORAGE_KEY = "vc.session";
 function readUrl(key: string, fallback: string): string {
   const raw = (import.meta.env[key] as string | undefined)?.trim();
   if (!raw) return fallback;
-  return raw.replace(/\/+$/, "");
+  const trimmed = raw.replace(/\/+$/, "");
+  // "/" means same origin; keep it meaningful instead of trimming to "".
+  return trimmed === "" ? "/" : trimmed;
 }
 
 export const config = {

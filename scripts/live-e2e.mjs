@@ -1,0 +1,105 @@
+// Live end-to-end check against the single deployed origin.
+// Usage: node scripts/live-e2e.mjs
+import { chromium } from "playwright-core";
+
+const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+const BASE = process.env.LIVE_BASE ?? "https://virtual-cinema-web-zeta.vercel.app";
+
+const results = [];
+function check(name, condition, detail = "") {
+  results.push({ name, ok: Boolean(condition), detail });
+  console.log(`${condition ? "PASS" : "FAIL"}  ${name}${detail && !condition ? ` — ${detail}` : ""}`);
+}
+
+const browser = await chromium.launch({ executablePath: EDGE, headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+const consoleErrors = [];
+page.on("console", (msg) => {
+  if (msg.type() === "error" && !/status of 401/.test(msg.text())) consoleErrors.push(msg.text());
+});
+page.on("pageerror", (err) => consoleErrors.push(String(err)));
+
+try {
+  // --- member app ----------------------------------------------------------
+  await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+  check("lobby renders", (await page.locator("body").innerText()).includes("VIRTUAL CINEMA"));
+
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /use the demo account/i }).click();
+  await page.getByRole("button", { name: /^sign in$/i }).click();
+  await page.waitForURL(/\/dashboard/, { timeout: 25000 });
+  await page.waitForSelector(".stat-grid", { timeout: 20000 });
+  check("live sign-in reaches the dashboard", true);
+  check("dashboard loads wallet + parties from the live API", (await page.locator(".stat").count()) === 3);
+
+  // --- catalogue through the box office service ----------------------------
+  await page.goto(`${BASE}/movies`, { waitUntil: "networkidle" });
+  await page.waitForSelector(".rail", { timeout: 20000 });
+  check("catalogue renders from the live box office API", (await page.locator(".rail a, .rail .movie-tile").count()) > 0);
+
+  await page.goto(`${BASE}/movies/midnight-orchard`, { waitUntil: "networkidle" });
+  await page.waitForSelector(".detail-hero", { timeout: 20000 });
+  check("deep-linked movie page renders", (await page.locator(".detail-copy h1").innerText()).includes("Midnight Orchard"));
+
+  // --- party room ----------------------------------------------------------
+  await page.goto(`${BASE}/party/`, { waitUntil: "networkidle" });
+  check("party app renders under /party/", (await page.locator("body").innerText()).includes("WATCH PARTY ROOM"));
+
+  // create a party and chat over the live WebSocket
+  await page.waitForSelector(".side-card", { timeout: 20000 }).catch(() => null);
+  const partyTitle = `Live Night ${Date.now().toString(36)}`;
+  const nameInput = page.getByPlaceholder(/friday night frights/i).first();
+  if (await nameInput.isVisible().catch(() => false)) {
+    await nameInput.fill(partyTitle);
+    await page.getByRole("button", { name: /create party/i }).first().click();
+    await page.waitForURL(/\/party\/[0-9a-f-]+/i, { timeout: 25000 });
+    await page.waitForSelector(".composer", { timeout: 20000 });
+    check("live party room opens", (await page.locator("body").innerText()).includes(partyTitle));
+
+    const probe = `Live chat ${Date.now().toString(36)}`;
+    await page.locator(".composer-input").fill(probe);
+    await page.getByRole("button", { name: /^send$/i }).click();
+    await page.waitForFunction((text) => document.body.innerText.includes(text), probe, { timeout: 20000 });
+    check("chat round-trips over the live WebSocket", true);
+  } else {
+    check("live party room opens", false, "party composer not visible (session not shared?)");
+  }
+
+  // --- box office ----------------------------------------------------------
+  await page.goto(`${BASE}/boxoffice/`, { waitUntil: "networkidle" });
+  await page.waitForSelector(".site-nav", { timeout: 20000 });
+  const boxText = (await page.locator("body").innerText()).toLowerCase();
+  check("box office renders under /boxoffice/", boxText.includes("box office"));
+  check("box office lists live showtimes", !boxText.includes("projector is warming up") || boxText.includes("tonight at the cinema"));
+
+  await page.goto(`${BASE}/boxoffice/films`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(2500);
+  check("box office deep link /films renders", (await page.locator("body").innerText()).toLowerCase().includes("every film"));
+
+  // buy golden popcorn through the live box office API
+  await page.goto(`${BASE}/boxoffice/shop`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(2000);
+  const golden = page.locator(".shop-card").filter({ hasText: /golden popcorn/i }).first();
+  if (await golden.isVisible().catch(() => false)) {
+    await golden.getByRole("button", { name: /^buy$/i }).click();
+    await page.waitForTimeout(2500);
+    check("golden popcorn purchase works live", (await page.locator(".toast.toast--success").count()) > 0);
+  } else {
+    check("golden popcorn purchase works live", false, "golden popcorn card missing");
+  }
+
+  // --- shared session across the three apps --------------------------------
+  const session = await page.evaluate(() => localStorage.getItem("vc.session"));
+  check("session is shared on one origin", Boolean(session));
+
+  check("no console errors", consoleErrors.length === 0, consoleErrors[0] ?? "");
+} catch (cause) {
+  check("script completed", false, cause.message);
+} finally {
+  await browser.close();
+}
+
+const failed = results.filter((result) => !result.ok).length;
+console.log(`\n${results.length - failed}/${results.length} checks passed`);
+process.exit(failed ? 1 : 0);

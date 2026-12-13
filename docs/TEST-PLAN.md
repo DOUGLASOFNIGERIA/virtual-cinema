@@ -10,7 +10,7 @@
 | Backend smoke (realtime) | 46 checks: party CRUD, join by code + invite + accept + replay rejection, presence, activity, WebSocket ready/presence/chat/reactions/playback/ping, leave, end | `scripts/smoke_realtime.py` |
 | Ledger invariants | `unbalanced=0`, `global_sum=0`, `overdrawn_users=0`, `balance_drift=0` after all smoke | `scripts/smoke_all.ps1` |
 | Full regression | all of the above + root typecheck + build + e2e | `scripts/smoke_all.ps1`, `npm run typecheck`, `npm run build` |
-| Browser e2e | Playwright Core + local Edge (or Chromium); real backend + live dev server | `scripts/web-e2e.mjs`, `scripts/watch-party-e2e.mjs`, `scripts/box-office-e2e.mjs`, `scripts/browser-smoke.mjs` |
+| Browser e2e | Playwright Core + local Edge (or Chromium); real backend + live dev server | `scripts/web-e2e.mjs`, `scripts/watch-party-e2e.mjs`, `scripts/box-office-e2e.mjs`, `scripts/browser-smoke.mjs`, `scripts/live-e2e.mjs` |
 
 Local e2e expects `scripts/dev.ps1 -Action start`, `migrate.ps1`, seeded demo
 accounts (`ada`, `mira`, `tobi`, `staff`, password `Cinema!2345`, verified),

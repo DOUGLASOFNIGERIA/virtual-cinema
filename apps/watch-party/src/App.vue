@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, ref } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
-import { api, currentUser, displayNameFor, initials, isSignedIn } from "./api";
+import { api, config, currentUser, displayNameFor, initials, isSignedIn } from "./api";
 
 const route = useRoute();
 const router = useRouter();
@@ -37,8 +37,8 @@ async function signOut() {
 
         <nav class="topbar-nav" aria-label="Primary">
           <RouterLink class="nav-link" :to="{ name: 'lounge' }">Lounge</RouterLink>
-          <a class="nav-link" :href="'http://localhost:5173'" target="_blank" rel="noreferrer" title="Open the lobby (web app)">Lobby ↗</a>
-          <a class="nav-link" :href="'http://localhost:5175'" target="_blank" rel="noreferrer" title="Open box office">Box office ↗</a>
+          <a class="nav-link" :href="config.webUrl" target="_blank" rel="noreferrer" title="Open the lobby (web app)">Lobby ↗</a>
+          <a class="nav-link" :href="config.boxofficeAppUrl" target="_blank" rel="noreferrer" title="Open box office">Box office ↗</a>
 
           <div v-if="signedIn" class="user-pill" :title="user?.email">
             <span class="avatar" aria-hidden="true">{{ initials(displayNameFor(user)) }}</span>
