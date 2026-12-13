@@ -146,6 +146,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'web build failed' }
     npm.cmd run build --workspace @virtualcinema/watch-party
     if ($LASTEXITCODE -ne 0) { throw 'party build failed' }
+    # Angular must know it is mounted under /boxoffice/ in the unified site.
+    npm.cmd run build --workspace @virtualcinema/box-office -- --base-href /boxoffice/
+    if ($LASTEXITCODE -ne 0) { throw 'box office build failed' }
 } finally {
     'VITE_IDENTITY_URL', 'VITE_BOXOFFICE_URL', 'VITE_REALTIME_URL', 'VITE_WATCHPARTY_URL',
     'VITE_BOXOFFICE_APP_URL', 'VITE_WEB_URL', 'VITE_BASE_PATH' | ForEach-Object {
@@ -187,8 +190,21 @@ $vercelConfig = @'
 
 # --- 7. deploy ---------------------------------------------------------------
 if (-not $SkipDeploy) {
-    npx.cmd vercel@latest deploy $unified --prod --yes --project $VercelProject
-    if ($LASTEXITCODE -ne 0) { throw 'vercel deploy failed' }
+    $deployLog = Join-Path $Root '.data\vercel-unified.log'
+    & cmd.exe /c "npx.cmd vercel@latest deploy `"$unified`" --prod --yes --project $VercelProject > `"$deployLog`" 2>&1"
+    if ($LASTEXITCODE -ne 0) { throw "vercel deploy failed; see $deployLog" }
+
+    # --prod promotes the project's default domain; point the public alias at
+    # this deployment explicitly so the single URL never serves a stale build.
+    $output = [System.IO.File]::ReadAllText($deployLog, [System.Text.Encoding]::UTF8)
+    $deploymentUrl = [regex]::Matches($output, 'https://[a-z0-9-]+\.vercel\.app') |
+        ForEach-Object { $_.Value } |
+        Where-Object { $_ -ne $FrontendOrigin } |
+        Select-Object -Last 1
+    if (-not $deploymentUrl) { throw 'could not read the deployment URL from the Vercel output' }
+    $aliasHost = $FrontendOrigin -replace '^https?://', ''
+    & cmd.exe /c "npx.cmd vercel@latest alias set $deploymentUrl $aliasHost --scope intellinfo"
+    if ($LASTEXITCODE -ne 0) { throw "vercel alias set failed for $aliasHost" }
 }
 
 Write-Host "`nLive: $FrontendOrigin" -ForegroundColor Green

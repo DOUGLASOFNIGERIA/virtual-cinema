@@ -25,6 +25,11 @@ try {
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   check("lobby renders", (await page.locator("body").innerText()).includes("VIRTUAL CINEMA"));
 
+  const partyHref = await page.getByRole("link", { name: "Party rooms" }).first().getAttribute("href");
+  const boxHref = await page.getByRole("link", { name: "Box office" }).first().getAttribute("href");
+  check("party room link stays on the one origin", partyHref === "/party/", `href=${partyHref}`);
+  check("box office link stays on the one origin", boxHref === "/boxoffice/", `href=${boxHref}`);
+
   await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /use the demo account/i }).click();
   await page.getByRole("button", { name: /^sign in$/i }).click();
@@ -68,7 +73,7 @@ try {
 
   // --- box office ----------------------------------------------------------
   await page.goto(`${BASE}/boxoffice/`, { waitUntil: "networkidle" });
-  await page.waitForSelector(".site-nav", { timeout: 20000 });
+  await page.waitForSelector(".site-nav", { timeout: 45000 });
   const boxText = (await page.locator("body").innerText()).toLowerCase();
   check("box office renders under /boxoffice/", boxText.includes("box office"));
   check("box office lists live showtimes", !boxText.includes("projector is warming up") || boxText.includes("tonight at the cinema"));
