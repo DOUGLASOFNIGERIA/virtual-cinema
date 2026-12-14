@@ -847,6 +847,18 @@ function backToLounge() { router.push({ name: "lounge" }); }
                 @progress="onVideoProgress"
               />
 
+              <button
+                v-if="hasStream && !isEnded && !playback.playing"
+                class="stage-big-play"
+                type="button"
+                :disabled="!isHost"
+                :aria-label="isHost ? 'Play for everyone' : 'Waiting for the host to start'"
+                @click="togglePlay"
+              >
+                <span class="big-play-glyph" aria-hidden="true">▶</span>
+                <span class="big-play-label">{{ isHost ? 'Play for everyone' : 'Waiting for the host' }}</span>
+              </button>
+
               <div class="stage-content">
                 <p class="vc-eyebrow stage-eyebrow">{{ isEnded ? 'Screening ended' : 'Now showing' }}</p>
                 <h2 v-if="!hasStream || isEnded" class="stage-title">
@@ -1291,6 +1303,30 @@ function backToLounge() { router.push({ name: "lounge" }); }
   color: var(--vc-cream);
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
 }
+
+.stage-big-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 2;
+  width: max-content;
+  height: max-content;
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 0.85rem 1.25rem;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 180, 76, 0.4);
+  background: rgba(8, 7, 12, 0.62);
+  color: var(--vc-cream);
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform var(--vc-base) var(--vc-ease), border-color var(--vc-base) var(--vc-ease);
+}
+.stage-big-play:hover:not(:disabled) { transform: scale(1.05); border-color: var(--vc-gold); }
+.stage-big-play:disabled { opacity: 0.75; cursor: default; }
+.big-play-glyph { font-size: 1.3rem; color: var(--vc-gold); }
+.big-play-label { font-size: 0.68rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--vc-cream-dim); }
 .stage-backdrop { position: absolute; inset: 0; }
 .stage-backdrop-glow {
   position: absolute; inset: 0;

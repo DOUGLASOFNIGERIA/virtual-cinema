@@ -235,7 +235,7 @@ final class OrdersController
 
         $tickets = $pdo->prepare(
             'SELECT t.id, t.seat_label, t.seat_row, t.seat_col, t.qr_token, t.status,
-                    s.starts_at, s.ends_at, m.title, m.slug AS movie_slug, m.accent_hex,
+                    s.starts_at, s.ends_at, m.title, m.slug AS movie_slug, m.accent_hex, m.stream_url,
                     r.name AS room_name, r.kind AS room_kind
                FROM tickets t
                JOIN showtimes s ON s.id = t.showtime_id
@@ -265,6 +265,7 @@ final class OrdersController
                 'movie' => $row['title'],
                 'movieSlug' => $row['movie_slug'],
                 'accentHex' => $row['accent_hex'],
+                'streamUrl' => $row['stream_url'],
                 'room' => $row['room_name'],
                 'roomKind' => $row['room_kind'],
                 'startsAt' => $row['starts_at'],

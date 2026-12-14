@@ -186,6 +186,7 @@ export interface Ticket {
   room: string;
   roomKind: string;
   startsAt: string;
+  streamUrl?: string | null;
 }
 
 export interface Order {

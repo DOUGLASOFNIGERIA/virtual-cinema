@@ -115,6 +115,38 @@ try {
     check("golden popcorn purchase works live", false, "golden popcorn card missing");
   }
 
+  // --- ticket -> watch flow -------------------------------------------------
+  const schedule = await page.evaluate(async () => {
+    const response = await fetch("/boxoffice-api/api/v1/showtimes?limit=100");
+    return response.ok ? response.json() : { items: [] };
+  });
+  const screening = (schedule.items ?? []).find((item) => (item.seatsRemaining ?? 0) >= 1);
+  if (!screening) {
+    check("a bought ticket can be watched", false, "no showtime with free seats");
+  } else {
+    await page.goto(`${BASE}/boxoffice/showtime/${screening.id}`, { waitUntil: "networkidle" });
+    await page.waitForSelector(".seat.is-free", { timeout: 25000 });
+    await page.locator(".seat.is-free").first().click();
+    await page.getByRole("button", { name: /hold \d+ seat/i }).first().click();
+    await page.waitForSelector(".reveal", { timeout: 30000 });
+    await page.getByRole("link", { name: /view order/i }).click();
+    await page.waitForURL(/\/boxoffice\/orders\/[0-9a-f-]+/i, { timeout: 25000 });
+    await page.waitForSelector("a.ticket__watch", { timeout: 25000 });
+    check("the order offers a Watch film action", true);
+    await page.locator("a.ticket__watch").first().click();
+    await page.waitForURL(/\/boxoffice\/watch\//, { timeout: 25000 });
+    await page.waitForSelector("video.watch-video", { timeout: 25000 });
+    await page.waitForFunction(
+      () => {
+        const video = document.querySelector("video.watch-video");
+        return video && video.readyState >= 1;
+      },
+      null,
+      { timeout: 40000 },
+    );
+    check("a bought ticket streams the film", true);
+  }
+
   // --- shared session across the three apps --------------------------------
   const session = await page.evaluate(() => localStorage.getItem("vc.session"));
   check("session is shared on one origin", Boolean(session));

@@ -48,6 +48,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/order-detail/order-detail.page').then((m) => m.OrderDetailPage),
   },
   {
+    path: 'watch/:orderId/:ticketId',
+    title: 'Now screening — Virtual Cinema',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/watch/watch.page').then((m) => m.WatchPage),
+  },
+  {
     path: 'login',
     title: 'Sign in — Virtual Cinema',
     loadComponent: () => import('./pages/login/login.page').then((m) => m.LoginPage),

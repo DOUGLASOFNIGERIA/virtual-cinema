@@ -54,6 +54,11 @@
                   } @else { {{ ticket.startsAt }} }
                 </div>
                 <div class="ticket__seat">Seat {{ ticket.seat }} · {{ ticket.room }}</div>
+                @if (ticket.streamUrl) {
+                  <a class="vc-btn vc-btn--gold vc-btn--sm ticket__watch" [routerLink]="['/watch', o.id, ticket.id]">
+                    <span aria-hidden="true">▶</span> Watch film
+                  </a>
+                }
               </div>
               <div class="ticket__butt" aria-hidden="true">
                 <span class="ticket__admit">Virtual Cinema</span>

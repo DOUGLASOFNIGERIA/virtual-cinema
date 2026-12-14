@@ -42,3 +42,5 @@
 
 @media (max-width: 900px) { .summary-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (prefers-reduced-motion: reduce) { .ticket, .skeleton { animation: none; } }
+
+.ticket__watch { margin-top: 0.7rem; }

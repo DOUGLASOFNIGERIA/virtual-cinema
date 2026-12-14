@@ -1,0 +1,81 @@
+<section class="vc-shell page watch-page">
+  <a class="back-link" [routerLink]="['/orders', orderId]">← Back to the ticket</a>
+
+  @if (loading()) {
+    <div class="panel watch-skeleton"><div class="skeleton" style="height: 360px"></div></div>
+  } @else if (error()) {
+    <div class="state-block state--error">
+      <h3>The projector is not ready.</h3>
+      <p>{{ error()?.message }}</p>
+      <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="load()">Try again</button>
+    </div>
+  } @else if (ticket(); as t) {
+    <header class="watch-head">
+      <div>
+        <span class="vc-eyebrow">Now screening</span>
+        <h1>{{ t.movie }}</h1>
+        <p class="watch-sub">
+          Seat {{ t.seat }} · {{ t.room }}
+          @if (stamp()) { · {{ stamp()?.day }} {{ stamp()?.time }} }
+        </p>
+      </div>
+      <div class="watch-actions">
+        <button type="button" class="vc-btn vc-btn--gold vc-btn--sm" (click)="play()">Play</button>
+        <button type="button" class="vc-btn vc-btn--ghost vc-btn--sm" (click)="pause()">Pause</button>
+      </div>
+    </header>
+
+    <div class="watch-stage">
+      <video
+        #video
+        class="watch-video"
+        playsinline
+        preload="auto"
+        (timeupdate)="onTimeUpdate()"
+        (progress)="onTimeUpdate()"
+        (waiting)="onWaiting()"
+        (playing)="onPlaying()"
+      ></video>
+
+      @if (waiting() || reconnect()) {
+        <div class="buffer-overlay" aria-live="polite">
+          <div class="buffer-ring" aria-hidden="true"><i></i><i></i><i></i></div>
+          <p class="buffer-title">{{ reconnect() ? 'Reconnecting…' : 'Buffering…' }}</p>
+          <p class="buffer-sub">
+            {{ reconnect() ? 'Poor connection - retrying automatically (attempt ' + retryAttempt() + ').' : 'Smoothing the film for a slow line.' }}
+          </p>
+        </div>
+      }
+
+      <div class="watch-hud">
+        <span
+          class="hud-chip"
+          [class.good]="bufferTone() === 'good'"
+          [class.warn]="bufferTone() === 'warn'"
+          [class.bad]="bufferTone() === 'bad'"
+        >
+          <span class="hud-dot" aria-hidden="true"></span>
+          buffer {{ bufferAhead() | number: '1.0-0' }}s
+        </span>
+
+        @if (levels().length > 1) {
+          <select class="hud-select" aria-label="Video quality" [value]="selectedLevel()" (change)="onLevelChange($event)">
+            <option value="-1">Auto</option>
+            @for (level of levels(); track level.index) {
+              <option [value]="level.index">{{ level.label }}</option>
+            }
+          </select>
+        }
+
+        @if (muted()) {
+          <button type="button" class="hud-chip action" (click)="unmute()">Unmute</button>
+        }
+      </div>
+    </div>
+
+    <p class="vc-hint" style="margin-top: 1rem;">
+      Your ticket includes the digital screening. The player adapts to your connection: if the
+      picture stalls it keeps its place and retries, and you can pin a lower quality if your line is slow.
+    </p>
+  }
+</section>
