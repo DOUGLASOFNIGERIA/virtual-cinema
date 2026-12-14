@@ -40,6 +40,7 @@ type MovieRef struct {
 	AccentHex      string `json:"accentHex"`
 	PosterKey      string `json:"posterKey,omitempty"`
 	IsFeatured     bool   `json:"isFeatured"`
+	StreamURL      string `json:"streamUrl,omitempty"`
 }
 
 // Member is one person on the roster.
@@ -281,14 +282,15 @@ func (s *Store) GetParty(ctx context.Context, partyID string) (*Party, error) {
 func (s *Store) partyMovie(ctx context.Context, partyID string) (*MovieRef, error) {
 	var movie MovieRef
 	var posterKey *string
+	var streamURL *string
 	err := s.pool.QueryRow(ctx, `
-		SELECT m.id, m.slug, m.title, m.runtime_minutes, m.age_rating, m.accent_hex, m.poster_key, m.is_featured
+		SELECT m.id, m.slug, m.title, m.runtime_minutes, m.age_rating, m.accent_hex, m.poster_key, m.is_featured, m.stream_url
 		  FROM parties p
 		  JOIN movies m ON m.id = p.movie_id
 		 WHERE p.id = $1`,
 		partyID,
 	).Scan(&movie.ID, &movie.Slug, &movie.Title, &movie.RuntimeMinutes,
-		&movie.AgeRating, &movie.AccentHex, &posterKey, &movie.IsFeatured)
+		&movie.AgeRating, &movie.AccentHex, &posterKey, &movie.IsFeatured, &streamURL)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -297,6 +299,9 @@ func (s *Store) partyMovie(ctx context.Context, partyID string) (*MovieRef, erro
 	}
 	if posterKey != nil {
 		movie.PosterKey = *posterKey
+	}
+	if streamURL != nil {
+		movie.StreamURL = *streamURL
 	}
 	return &movie, nil
 }

@@ -117,6 +117,7 @@ export interface MovieRef {
   posterKey?: string | null;
   isFeatured?: boolean;
   tagline?: string;
+  streamUrl?: string | null;
 }
 
 export interface Showtime {

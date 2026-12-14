@@ -67,6 +67,27 @@ try {
     await page.getByRole("button", { name: /^send$/i }).click();
     await page.waitForFunction((text) => document.body.innerText.includes(text), probe, { timeout: 20000 });
     check("chat round-trips over the live WebSocket", true);
+
+    // --- real video + buffering UI -------------------------------------
+    await page.waitForSelector("video.video-el", { timeout: 20000 });
+    const buffered = await page.evaluate(() => {
+      const video = document.querySelector("video.video-el");
+      return video ? { readyState: video.readyState, networkState: video.networkState } : null;
+    });
+    check("video element is mounted for the room", Boolean(buffered));
+    check("video source loads (metadata ready)", (buffered?.readyState ?? 0) >= 1, JSON.stringify(buffered));
+    check("buffer health HUD is visible", /buffer/i.test(await page.locator(".video-hud").innerText()));
+
+    await page.locator(".play-btn").click();
+    await page.waitForFunction(
+      () => {
+        const video = document.querySelector("video.video-el");
+        return video && !video.paused && video.currentTime > 0.5;
+      },
+      null,
+      { timeout: 30000 },
+    );
+    check("host playback actually plays the video", true);
   } else {
     check("live party room opens", false, "party composer not visible (session not shared?)");
   }

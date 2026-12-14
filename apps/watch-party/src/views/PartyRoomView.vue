@@ -9,6 +9,7 @@ import type {
   ServerFrame,
   ShopCard,
 } from "@contracts";
+import VideoStage from "../components/VideoStage.vue";
 import {
   api,
   config,
@@ -514,7 +515,37 @@ async function sendGift(card: ShopCard) {
 const playback = reactive({ positionSeconds: 0, playing: false, updatedAt: Date.now(), owner: "" });
 const seekDraft = ref(0);
 const seeking = ref(false);
+const videoDuration = ref(0);
 let playbackTicker: number | null = null;
+let lastPlaybackBroadcast = 0;
+
+// Every room has something to watch: the party film's stream when there is
+// one, otherwise the house reel.
+const DEFAULT_STREAM = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
+const streamSrc = computed(() => party.value?.movie?.streamUrl || DEFAULT_STREAM);
+const hasStream = computed(() => Boolean(streamSrc.value));
+
+function onVideoControl(payload: { positionSeconds: number; playing: boolean }) {
+  if (!isHost.value) return;
+  playback.positionSeconds = payload.positionSeconds;
+  playback.playing = payload.playing;
+  playback.updatedAt = Date.now();
+  if (!seeking.value) seekDraft.value = payload.positionSeconds;
+  broadcastPlayback();
+}
+
+function onVideoProgress(payload: { positionSeconds: number; duration: number }) {
+  if (payload.duration > 0) videoDuration.value = payload.duration;
+  playback.positionSeconds = payload.positionSeconds;
+  if (!seeking.value) seekDraft.value = payload.positionSeconds;
+
+  // The host is the clock: a heartbeat keeps late joiners and drifting guests
+  // in sync even when nobody touches the controls.
+  if (isHost.value && playback.playing && Date.now() - lastPlaybackBroadcast > 5000) {
+    lastPlaybackBroadcast = Date.now();
+    broadcastPlayback();
+  }
+}
 
 function applyPlayback(positionSeconds: number, playing: boolean, userId: string) {
   playback.positionSeconds = Number(positionSeconds) || 0;
@@ -527,6 +558,8 @@ function applyPlayback(positionSeconds: number, playing: boolean, userId: string
 function startPlaybackTicker() {
   stopPlaybackTicker();
   playbackTicker = window.setInterval(() => {
+    // With a real video element the media clock drives the position instead.
+    if (hasStream.value) return;
     if (playback.playing && !seeking.value) {
       playback.positionSeconds += 1;
       seekDraft.value = playback.positionSeconds;
@@ -798,19 +831,33 @@ function backToLounge() { router.push({ name: "lounge" }); }
         <!-- STAGE / LEFT -->
         <section class="stage-col">
           <div class="stage-card vc-card vc-vignette">
-            <div class="stage-screen" :class="{ ended: isEnded }">
-              <div class="stage-backdrop" aria-hidden="true">
+            <div class="stage-screen" :class="{ ended: isEnded, 'has-video': hasStream && !isEnded }">
+              <div v-if="!hasStream || isEnded" class="stage-backdrop" aria-hidden="true">
                 <div class="stage-backdrop-glow"></div>
                 <div class="stage-backdrop-grid"></div>
               </div>
 
+              <VideoStage
+                v-if="hasStream && !isEnded"
+                :src="streamSrc"
+                :host="isHost"
+                :playing="playback.playing"
+                :position="playback.positionSeconds"
+                @control="onVideoControl"
+                @progress="onVideoProgress"
+              />
+
               <div class="stage-content">
                 <p class="vc-eyebrow stage-eyebrow">{{ isEnded ? 'Screening ended' : 'Now showing' }}</p>
-                <h2 class="stage-title">
+                <h2 v-if="!hasStream || isEnded" class="stage-title">
                   <span v-if="party?.movie">{{ party.movie.title }}</span>
                   <span v-else>{{ party?.title || "Your private screening" }}</span>
                 </h2>
-                <p class="stage-tagline" v-if="party?.movie?.tagline">{{ party.movie.tagline }}</p>
+                <p
+                  v-if="hasStream && !isEnded && party?.movie"
+                  class="stage-now"
+                >{{ party.movie.title }}</p>
+                <p class="stage-tagline" v-if="(!hasStream || isEnded) && party?.movie?.tagline">{{ party.movie.tagline }}</p>
                 <p class="stage-tagline muted" v-else-if="!party?.movie">The host can pick a film when creating the party.</p>
 
                 <div v-if="isEnded" class="ended-banner">
@@ -846,7 +893,7 @@ function backToLounge() { router.push({ name: "lounge" }); }
                   class="seek-range"
                   type="range"
                   min="0"
-                  :max="Math.max(3600, playback.positionSeconds + 600)"
+                  :max="videoDuration ? Math.max(videoDuration, 1) : Math.max(3600, playback.positionSeconds + 600)"
                   v-model.number="seekDraft"
                   @mousedown="onSeekStart"
                   @touchstart="onSeekStart"
@@ -1213,6 +1260,37 @@ function backToLounge() { router.push({ name: "lounge" }); }
   overflow: hidden;
 }
 .stage-screen.ended { min-height: 360px; }
+.stage-screen.has-video {
+  min-height: 0;
+  aspect-ratio: 16 / 9;
+  padding: 1rem;
+  align-items: flex-start;
+}
+.stage-screen.has-video .stage-content {
+  max-width: none;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.stage-screen.has-video .stage-live-indicator { margin-left: auto; }
+.stage-screen.has-video .stage-eyebrow {
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(8, 7, 12, 0.66);
+  backdrop-filter: blur(6px);
+}
+.stage-now {
+  margin: 0;
+  align-self: center;
+  font-family: var(--vc-font-display);
+  font-size: 1rem;
+  color: var(--vc-cream);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+}
 .stage-backdrop { position: absolute; inset: 0; }
 .stage-backdrop-glow {
   position: absolute; inset: 0;

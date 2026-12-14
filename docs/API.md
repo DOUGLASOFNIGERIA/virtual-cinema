@@ -63,6 +63,7 @@ counters are Turso; verify-code invalidation on resend.
   `sort` ∈ `featured,relevance,newest,rating,title,runtime`; Postgres full-text +
   trigram fallback, typo tolerance; Turso search cache.
 - `GET /movies/{idOrSlug}` → `{movie, showtimes}`; `movie` `MovieDetail` + `genres`, `cast`, `credits`…
+  Every movie carries `streamUrl` (HLS `.m3u8` preferred for adaptive bitrate, or MP4).
 - `GET /movies/{idOrSlug}/...` related.
 
 **Showtimes + ticketing**
