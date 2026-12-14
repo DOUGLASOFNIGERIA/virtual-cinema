@@ -4,7 +4,7 @@ import { chromium } from "playwright-core";
 
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const BASE = process.env.LIVE_BASE ?? "https://virtual-cinema-web-zeta.vercel.app";
-
+  
 const results = [];
 function check(name, condition, detail = "") {
   results.push({ name, ok: Boolean(condition), detail });

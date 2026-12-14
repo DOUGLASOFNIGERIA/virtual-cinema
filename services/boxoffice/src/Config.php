@@ -121,7 +121,7 @@ final class Config
         $user = $parts['user'] ?? 'vc_app';
         $password = isset($parts['pass']) ? urldecode($parts['pass']) : '';
 
-        return sprintf(
+        $dsn = sprintf(
             'pgsql:host=%s;port=%d;dbname=%s;user=%s;password=%s;connect_timeout=5',
             $parts['host'],
             $port,
@@ -129,5 +129,18 @@ final class Config
             $user,
             $password
         );
+
+        // Neon's proxy needs the endpoint id when the client libpq lacks SNI
+        // support (common with bundled PHP builds). Harmless for other hosts.
+        $query = [];
+        parse_str($parts['query'] ?? '', $query);
+        if (isset($query['sslmode'])) {
+            $dsn .= ';sslmode=' . $query['sslmode'];
+        }
+        if (preg_match('/^(ep-[a-z0-9-]+?)(?:-pooler)?\./', (string) $parts['host'], $matches)) {
+            $dsn .= ';options=endpoint=' . $matches[1];
+        }
+
+        return $dsn;
     }
 }

@@ -33,6 +33,17 @@ final class Request
     {
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
         $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+
+        // Serverless mounts this app under a path prefix (e.g. /boxoffice-api).
+        // Strip it so the router keeps seeing the same paths it sees locally.
+        $prefix = rtrim(Config::get('BOXOFFICE_URL_PREFIX', ''), '/');
+        if ($prefix !== '' && ($path === $prefix || str_starts_with($path, $prefix . '/'))) {
+            $path = substr($path, strlen($prefix));
+            if ($path === '') {
+                $path = '/';
+            }
+        }
+
         $path = rtrim($path, '/');
         if ($path === '') {
             $path = '/';

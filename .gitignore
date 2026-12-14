@@ -49,3 +49,6 @@ Thumbs.db
 
 # --- deploy ---
 .vercel/
+
+.vercel
+.env*
