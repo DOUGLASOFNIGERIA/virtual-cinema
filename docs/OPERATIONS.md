@@ -101,43 +101,63 @@ insert trigger recompute `accounts.balance`.
 
 ## Deployment
 
-**Vercel** hosts `apps/web`, `apps/watch-party`, `apps/box-office` (three
-projects, one per app; root `npm run build:web|party|boxoffice`, output
-`apps/*/dist`, SPA rewrites to `/index.html`). Point `VITE_*` / `public/config.js`
-at the public service URLs; add those origins to `CORS_ALLOWED_ORIGINS`,
-`REALTIME_ALLOWED_ORIGINS`, `ALLOWED_HOSTS`, and identity `CORS_ALLOWED_ORIGINS`.
+One Vercel project (**virtual-cinema-web**) serves the whole product at
+**https://virtual-cinema-web-zeta.vercel.app**:
 
-**PHP boxoffice** is written to run on a long-lived PHP 8.4 process and can be
-adapted to Vercel serverless (`api/index.php` adapter, `vercel.json`); native
-extensions needed: `pdo_pgsql`, `openssl`. Public key in `JWT_PUBLIC_KEY_PATH`.
-No Composer packages required.
+| Path | What | Runtime |
+| --- | --- | --- |
+| `/` | React member app | static |
+| `/party/` | Vue watch-party room | static |
+| `/boxoffice/` | Angular box office | static |
+| `/identity-api/*` | Django identity | `@vercel/python` function |
+| `/boxoffice-api/*` | PHP box office | `vercel-php@0.9.0` function |
 
-**Django identity** needs a long-lived WSGI/ASGI host (Gunicorn/Uvicorn +
-reverse proxy, TLS); `DATABASE_URL`, `TURSO_URL`, SMTP, JWT private key; run
-`manage.py check`, collect static assets; `DEBUG=false`, `ALLOWED_HOSTS` set.
-Migrations are raw SQL applied separately. No domain `migrate`.
+- **PostgreSQL**: Neon, provisioned through the Vercel Marketplace
+  (`vercel install neon`) and connected to the project. Schema and demo data
+  come from `db/postgres/migrations`; `scripts/seed_demo.py` sets the demo
+  password hashes (`DATABASE_URL=<neon>` when run against the cloud copy).
+- **Turso**: `vercel install tursocloud/database`. Vercel requires the
+  marketplace terms to be accepted in a browser once; after that the install
+  is non-interactive. Until then `TURSO_URL` can point at the local
+  `edge-sim` through a tunnel.
+- **MongoDB** is not offered on the Vercel Marketplace; the Go realtime
+  service keeps its document store.
 
-**Go realtime** needs a long-lived host (or any platform that runs the
-`bin/realtime` binary); Postgres + Mongo + Turso reachable; `JWT_PUBLIC_KEY_PATH`;
-WebSocket-capable proxy (do not buffer `/ws/...`; forward `Upgrade`/`Connection`,
-`X-Forwarded-*`, and disable response buffering; honour `Hijack`).
+### Realtime (WebSocket) limit
 
-**PostgreSQL** managed 17; **MongoDB** managed 8+; **Turso** cloud libSQL
-(`TURSO_URL`, `TURSO_AUTH_TOKEN`) replacing `edge-sim`.
+Vercel Functions **cannot host the Go WebSocket hub**: the Go runtime exposes
+no `http.Hijacker` (verified: an upgrade request returns 501), while Node.js
+functions can switch protocols. The Go realtime service therefore runs on a
+long-lived host (this machine in development, behind a Cloudflare quick
+tunnel) while identity and the box office run on Vercel. Porting the hub to a
+Node function is the only fully-Vercel path.
 
-### GitHub + Vercel commands (credentials supplied at deploy time only)
+### Environment variables on the Vercel project
+
+`DATABASE_URL` (Neon), `TURSO_URL` (+ `TURSO_AUTH_TOKEN`), `APP_ENV=production`,
+`DJANGO_SECRET_KEY`, `JWT_PRIVATE_KEY_PEM` (identity only),
+`JWT_PUBLIC_KEY_PEM` (identity + box office), `ALLOWED_HOSTS`,
+`IDENTITY_URL_PREFIX=/identity-api`, `BOXOFFICE_URL_PREFIX=/boxoffice-api`,
+`DEV_EXPOSE_CODES=true` while SMTP is not configured, and
+`EMAIL_HOST*` / `DEFAULT_FROM_EMAIL` once the Gmail app password exists.
+
+### Republishing
 
 ```powershell
-git remote add origin https://github.com/<org>/<repo>.git
-git add .
-git commit -m "Virtual Cinema"
-git push -u origin main                     # requires GITHUB_TOKEN / gh auth login
-
-npx.cmd vercel@latest login                 # or VERCEL_TOKEN
-npx.cmd vercel@latest link
-npx.cmd vercel@latest --prod                # apps/web
-# repeat for apps/watch-party + apps/box-office with matching root directories
+# one command: builds all three front ends, assembles the functions, deploys,
+# and re-points the public alias
+powershell -ExecutionPolicy Bypass -File scripts/deploy-vercel.ps1 `
+    -RealtimeUrl https://<current-realtime-tunnel>.trycloudflare.com
 ```
+
+`scripts/live-e2e.mjs` then checks the live origin end to end (sign-in,
+catalogue, party chat over the WebSocket, box-office purchase, shared session).
+
+### Git
+
+The repository is public: **https://github.com/DOUGLASOFNIGERIA/virtual-cinema**
+(`main`). Deployment is from the working tree through the Vercel CLI, not from
+Git pushes.
 
 No tokens, app passwords, keys or `.env` files are committed; `.gitignore`
 excludes `.env*`, `*.pem`, `.data/`, `tools/`.
