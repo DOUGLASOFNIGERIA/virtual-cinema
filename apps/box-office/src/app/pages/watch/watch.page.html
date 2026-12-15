@@ -74,8 +74,12 @@
     </div>
 
     <p class="vc-hint" style="margin-top: 1rem;">
-      Your ticket includes the digital screening. The player adapts to your connection: if the
-      picture stalls it keeps its place and retries, and you can pin a lower quality if your line is slow.
+      @if (usingHouseReel()) {
+        No licensed stream is attached to this ticket yet, so the house demo reel is playing.
+      } @else {
+        Your ticket includes the digital screening. The player adapts to your connection: if the
+        picture stalls it keeps its place and retries, and you can pin a lower quality if your line is slow.
+      }
     </p>
   }
 </section>

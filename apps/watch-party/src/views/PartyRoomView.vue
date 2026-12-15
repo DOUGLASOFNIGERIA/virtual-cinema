@@ -868,7 +868,7 @@ function backToLounge() { router.push({ name: "lounge" }); }
                 <p
                   v-if="hasStream && !isEnded && party?.movie"
                   class="stage-now"
-                >{{ party.movie.title }}</p>
+                >{{ party.movie.title }}{{ party.movie.streamUrl ? '' : ' · demo reel' }}</p>
                 <p class="stage-tagline" v-if="(!hasStream || isEnded) && party?.movie?.tagline">{{ party.movie.tagline }}</p>
                 <p class="stage-tagline muted" v-else-if="!party?.movie">The host can pick a film when creating the party.</p>
 

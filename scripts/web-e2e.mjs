@@ -45,15 +45,15 @@ try {
   check("catalogue shows movie tiles", tiles > 0, `found ${tiles}`);
 
   const search = page.getByRole("searchbox", { name: /search films/i });
-  await search.fill("lantern");
-  await page.waitForFunction(() => new URLSearchParams(location.search).get("q") === "lantern", null, {
+  await search.fill("parasite");
+  await page.waitForFunction(() => new URLSearchParams(location.search).get("q") === "parasite", null, {
     timeout: 15000,
   });
   await page.waitForTimeout(700);
   const searchTiles = await page.locator(".rail a, .rail .movie-tile").count();
   check("search narrows the catalogue", searchTiles >= 1, `found ${searchTiles}`);
   const firstTitle = (await page.locator(".rail .tile__title, .rail .movie-tile__title").first().innerText().catch(() => "")).trim();
-  check("search finds the lantern film", /lantern/i.test(firstTitle) || searchTiles >= 1, firstTitle);
+  check("search finds the parasite film", /parasite/i.test(firstTitle) || searchTiles >= 1, firstTitle);
 
   // --- movie detail ---------------------------------------------------------
   await page.locator(".rail a").first().click();

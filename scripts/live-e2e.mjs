@@ -38,14 +38,30 @@ try {
   check("live sign-in reaches the dashboard", true);
   check("dashboard loads wallet + parties from the live API", (await page.locator(".stat").count()) === 3);
 
+  // Keep the demo wallet funded so repeated runs do not run dry.
+  await page.evaluate(async () => {
+    const raw = localStorage.getItem("vc.session");
+    if (!raw) return;
+    const session = JSON.parse(raw);
+    await fetch("/boxoffice-api/api/v1/wallet/topup", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.accessToken}`,
+        "Idempotency-Key": `e2e-topup-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      },
+      body: JSON.stringify({ amountCents: 20000 }),
+    });
+  });
+
   // --- catalogue through the box office service ----------------------------
   await page.goto(`${BASE}/movies`, { waitUntil: "networkidle" });
   await page.waitForSelector(".rail", { timeout: 20000 });
   check("catalogue renders from the live box office API", (await page.locator(".rail a, .rail .movie-tile").count()) > 0);
 
-  await page.goto(`${BASE}/movies/midnight-orchard`, { waitUntil: "networkidle" });
+  await page.goto(`${BASE}/movies/parasite`, { waitUntil: "networkidle" });
   await page.waitForSelector(".detail-hero", { timeout: 20000 });
-  check("deep-linked movie page renders", (await page.locator(".detail-copy h1").innerText()).includes("Midnight Orchard"));
+  check("deep-linked movie page renders", (await page.locator(".detail-copy h1").innerText()).includes("Parasite"));
 
   // --- party room ----------------------------------------------------------
   await page.goto(`${BASE}/party/`, { waitUntil: "networkidle" });
@@ -70,6 +86,16 @@ try {
 
     // --- real video + buffering UI -------------------------------------
     await page.waitForSelector("video.video-el", { timeout: 20000 });
+    await page
+      .waitForFunction(
+        () => {
+          const video = document.querySelector("video.video-el");
+          return video && video.readyState >= 1;
+        },
+        null,
+        { timeout: 30000 },
+      )
+      .catch(() => null);
     const buffered = await page.evaluate(() => {
       const video = document.querySelector("video.video-el");
       return video ? { readyState: video.readyState, networkState: video.networkState } : null;
@@ -109,8 +135,9 @@ try {
   const golden = page.locator(".shop-card").filter({ hasText: /golden popcorn/i }).first();
   if (await golden.isVisible().catch(() => false)) {
     await golden.getByRole("button", { name: /^buy$/i }).click();
-    await page.waitForTimeout(2500);
-    check("golden popcorn purchase works live", (await page.locator(".toast.toast--success").count()) > 0);
+    await page.waitForSelector(".toast", { timeout: 15000 }).catch(() => null);
+    const toastText = (await page.locator(".toast").allInnerTexts()).join(" | ");
+    check("golden popcorn purchase works live", /purchased/i.test(toastText), toastText.slice(0, 160));
   } else {
     check("golden popcorn purchase works live", false, "golden popcorn card missing");
   }

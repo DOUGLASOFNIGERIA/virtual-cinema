@@ -39,6 +39,10 @@ export class WatchPage implements OnInit, OnDestroy {
   readonly muted = signal(false);
   readonly levels = signal<Array<{ index: number; label: string }>>([]);
   readonly selectedLevel = signal(-1);
+  readonly usingHouseReel = signal(false);
+
+  /** Played when a title has no licensed stream attached (demo content). */
+  static readonly HOUSE_REEL = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
 
   readonly money = money;
   readonly dateTime = dateTime;
@@ -93,11 +97,8 @@ export class WatchPage implements OnInit, OnDestroy {
         this.error.set({ code: 'TICKET_NOT_FOUND', message: 'That ticket is not part of this order.', status: 404 });
         return;
       }
-      this.source.set(ticket.streamUrl || '');
-      if (!this.source()) {
-        this.error.set({ code: 'NO_MEDIA', message: 'This screening has no film attached yet.', status: 0 });
-        return;
-      }
+      this.source.set(ticket.streamUrl || WatchPage.HOUSE_REEL);
+      this.usingHouseReel.set(!ticket.streamUrl);
     } catch (cause) {
       this.error.set(asUiError(cause));
     } finally {
