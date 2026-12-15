@@ -521,7 +521,7 @@ let lastPlaybackBroadcast = 0;
 
 // Every room has something to watch: the party film's stream when there is
 // one, otherwise the house reel.
-const DEFAULT_STREAM = "https://archive.org/download/his_girl_friday/his_girl_friday_512kb.mp4";
+const DEFAULT_STREAM = "https://test-streams.mux.dev/tos_ismc/main.m3u8";
 const streamSrc = computed(() => party.value?.movie?.streamUrl || DEFAULT_STREAM);
 const hasStream = computed(() => Boolean(streamSrc.value));
 

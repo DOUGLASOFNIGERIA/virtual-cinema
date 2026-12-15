@@ -1241,3 +1241,12 @@
   cursor: pointer;
 }
 
+
+.movie-player {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 0.9rem;
+  border-radius: var(--vc-radius);
+  border: 1px solid var(--vc-line);
+  background: #050408;
+}

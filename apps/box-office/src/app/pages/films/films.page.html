@@ -111,6 +111,9 @@
               @for (slug of film.movie.genres; track slug) {
                 <span class="tag tag--muted">{{ genreLabel(slug) }}</span>
               }
+              @if (film.movie.streamUrl) {
+                <span class="tag tag--gold" title="This film can be watched in the screening room">In the room</span>
+              }
             </div>
 
             <div class="film-card__foot">

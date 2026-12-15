@@ -83,6 +83,7 @@ export interface MovieCard {
   accentHex: string;
   isFeatured: boolean;
   genres: string[];
+  streamUrl?: string | null;
 }
 
 export interface MovieDetail {

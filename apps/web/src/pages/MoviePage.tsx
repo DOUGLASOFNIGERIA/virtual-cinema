@@ -112,6 +112,21 @@ export function MoviePage() {
             </motion.div>
           </section>
 
+          {movie.streamUrl && /\.mp4($|\?)/i.test(movie.streamUrl) ? (
+            <section className="section">
+              <div className="section-head">
+                <div>
+                  <span className="vc-eyebrow">In the screening room</span>
+                  <h2>Watch now</h2>
+                </div>
+                <a href={APP_LINKS.party} className="vc-btn vc-btn--ghost vc-btn--sm">
+                  Open the party room
+                </a>
+              </div>
+              <video className="movie-player" controls preload="metadata" playsInline src={movie.streamUrl} />
+            </section>
+          ) : null}
+
           <section className="section">
             <div className="section-head">
               <div>

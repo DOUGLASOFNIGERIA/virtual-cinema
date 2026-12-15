@@ -1,9 +1,11 @@
 import { chromium } from "playwright-core";
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
-const sources = [
-  "https://archive.org/download/Nosferatu1922/Nosferatu.mp4",
-  "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
-];
+const sources = process.argv.length > 2
+  ? process.argv.slice(2)
+  : [
+      "https://archive.org/download/Nosferatu1922/Nosferatu.mp4",
+      "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+    ];
 const browser = await chromium.launch({ executablePath: EDGE, headless: true });
 const page = await browser.newPage();
 for (const src of sources) {

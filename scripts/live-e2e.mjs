@@ -145,9 +145,20 @@ try {
   // --- ticket -> watch flow -------------------------------------------------
   const schedule = await page.evaluate(async () => {
     const response = await fetch("/boxoffice-api/api/v1/showtimes?limit=100");
-    return response.ok ? response.json() : { items: [] };
+    const data = response.ok ? await response.json() : { items: [] };
+    const streamable = new Set();
+    const seen = new Set();
+    for (const item of data.items ?? []) {
+      if ((item.seatsRemaining ?? 0) < 1 || !item.movie?.slug || seen.has(item.movie.slug)) continue;
+      seen.add(item.movie.slug);
+      const detail = await fetch(`/boxoffice-api/api/v1/movies/${item.movie.slug}`).then((r) => (r.ok ? r.json() : null));
+      if (detail?.movie?.streamUrl) streamable.add(item.movie.slug);
+    }
+    return { items: data.items ?? [], streamable: [...streamable] };
   });
-  const screening = (schedule.items ?? []).find((item) => (item.seatsRemaining ?? 0) >= 1);
+  const screening = (schedule.items ?? []).find(
+    (item) => (item.seatsRemaining ?? 0) >= 1 && schedule.streamable.includes(item.movie?.slug),
+  );
   if (!screening) {
     check("a bought ticket can be watched", false, "no showtime with free seats");
   } else {
@@ -172,6 +183,10 @@ try {
       { timeout: 40000 },
     );
     check("a bought ticket streams the film", true);
+    check(
+      "the screening plays the film itself, not the house reel",
+      !(await page.locator("body").innerText()).includes("house demo reel"),
+    );
   }
 
   // --- shared session across the three apps --------------------------------

@@ -42,7 +42,7 @@ export class WatchPage implements OnInit, OnDestroy {
   readonly usingHouseReel = signal(false);
 
   /** Played when a title has no licensed stream attached (demo content). */
-  static readonly HOUSE_REEL = 'https://archive.org/download/his_girl_friday/his_girl_friday_512kb.mp4';
+  static readonly HOUSE_REEL = 'https://test-streams.mux.dev/tos_ismc/main.m3u8';
 
   readonly money = money;
   readonly dateTime = dateTime;
