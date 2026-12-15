@@ -67,6 +67,7 @@ type Party struct {
 	ShowtimeID  *string    `json:"showtimeId,omitempty"`
 	StartsAt    *time.Time `json:"startsAt,omitempty"`
 	EndedAt     *time.Time `json:"endedAt,omitempty"`
+	ExpiresAt   time.Time  `json:"expiresAt"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	Role        string     `json:"role,omitempty"`
 	MemberCount int        `json:"memberCount"`
@@ -219,11 +220,11 @@ func (s *Store) createPartyTx(
 		INSERT INTO parties (host_id, movie_id, showtime_id, title, invite_code, visibility, max_guests, starts_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id, title, invite_code, visibility, status, max_guests,
-		          host_id, showtime_id, starts_at, ended_at, created_at`,
+		          host_id, showtime_id, starts_at, ended_at, expires_at, created_at`,
 		input.HostID, input.MovieID, input.ShowtimeID, input.Title, code, visibility, maxGuests, input.StartsAt,
 	).Scan(
 		&party.ID, &party.Title, &party.InviteCode, &party.Visibility, &party.Status, &party.MaxGuests,
-		&party.HostID, &party.ShowtimeID, &party.StartsAt, &party.EndedAt, &party.CreatedAt,
+		&party.HostID, &party.ShowtimeID, &party.StartsAt, &party.EndedAt, &party.ExpiresAt, &party.CreatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("store: insert party: %w", err)
@@ -247,14 +248,14 @@ func (s *Store) GetParty(ctx context.Context, partyID string) (*Party, error) {
 	err := s.pool.QueryRow(ctx, `
 		SELECT p.id, p.title, p.invite_code, p.visibility, p.status, p.max_guests,
 		       p.host_id, coalesce(u.display_name, ''), p.showtime_id, p.starts_at,
-		       p.ended_at, p.created_at
+		       p.ended_at, p.expires_at, p.created_at
 		  FROM parties p
 		  JOIN users u ON u.id = p.host_id
 		 WHERE p.id = $1`,
 		partyID,
 	).Scan(
 		&party.ID, &party.Title, &party.InviteCode, &party.Visibility, &party.Status, &party.MaxGuests,
-		&party.HostID, &party.HostName, &party.ShowtimeID, &party.StartsAt, &party.EndedAt, &party.CreatedAt,
+		&party.HostID, &party.HostName, &party.ShowtimeID, &party.StartsAt, &party.EndedAt, &party.ExpiresAt, &party.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -262,6 +263,8 @@ func (s *Store) GetParty(ctx context.Context, partyID string) (*Party, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: load party: %w", err)
 	}
+
+	party.Status, party.EndedAt = s.expireIfDue(ctx, party.ID, party.Status, party.EndedAt, party.ExpiresAt)
 
 	members, err := s.members(ctx, party.ID)
 	if err != nil {
@@ -337,7 +340,7 @@ func (s *Store) ListMine(ctx context.Context, userID string) ([]Party, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT p.id, p.title, p.invite_code, p.visibility, p.status, p.max_guests,
 		       p.host_id, coalesce(host.display_name, ''), p.showtime_id,
-		       p.starts_at, p.ended_at, p.created_at, me.role,
+		       p.starts_at, p.ended_at, p.expires_at, p.created_at, me.role,
 		       (SELECT count(*) FROM party_members pm WHERE pm.party_id = p.id)
 		  FROM parties p
 		  JOIN party_members me ON me.party_id = p.id AND me.user_id = $1
@@ -357,10 +360,11 @@ func (s *Store) ListMine(ctx context.Context, userID string) ([]Party, error) {
 		if err := rows.Scan(
 			&party.ID, &party.Title, &party.InviteCode, &party.Visibility, &party.Status, &party.MaxGuests,
 			&party.HostID, &party.HostName, &party.ShowtimeID, &party.StartsAt, &party.EndedAt,
-			&party.CreatedAt, &party.Role, &party.MemberCount,
+			&party.ExpiresAt, &party.CreatedAt, &party.Role, &party.MemberCount,
 		); err != nil {
 			return nil, err
 		}
+		party.Status, party.EndedAt = s.expireIfDue(ctx, party.ID, party.Status, party.EndedAt, party.ExpiresAt)
 		parties = append(parties, party)
 	}
 	if err := rows.Err(); err != nil {
@@ -375,6 +379,60 @@ func (s *Store) ListMine(ctx context.Context, userID string) ([]Party, error) {
 		parties[i].Movie = movie
 	}
 	return parties, nil
+}
+
+// expireIfDue ends a party whose 24-hour window (or extension) has elapsed.
+// It runs lazily on read so no scheduler is needed.
+func (s *Store) expireIfDue(ctx context.Context, partyID, status string, endedAt *time.Time, expiresAt time.Time) (string, *time.Time) {
+	if status == "ended" || status == "cancelled" || expiresAt.IsZero() || expiresAt.After(time.Now()) {
+		return status, endedAt
+	}
+	now := time.Now()
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE parties SET status = 'ended', ended_at = now()
+		 WHERE id = $1 AND status IN ('scheduled', 'live')`, partyID)
+	if err != nil {
+		return status, endedAt
+	}
+	if tag.RowsAffected() > 0 {
+		return "ended", &now
+	}
+	var current string
+	var currentEnded *time.Time
+	if err := s.pool.QueryRow(ctx, `SELECT status, ended_at FROM parties WHERE id = $1`, partyID).Scan(&current, &currentEnded); err == nil {
+		return current, currentEnded
+	}
+	return status, endedAt
+}
+
+// ExtendParty pushes the expiry out for the host. The window restarts from the
+// later of the current expiry and now, so extending never shortens a room.
+func (s *Store) ExtendParty(ctx context.Context, partyID, hostID string, hours int) (*Party, error) {
+	if hours <= 0 {
+		hours = 24
+	}
+	if hours > 72 {
+		hours = 72
+	}
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE parties
+		   SET expires_at = greatest(expires_at, now()) + make_interval(hours => $3)
+		 WHERE id = $1 AND host_id = $2 AND status IN ('scheduled', 'live')`,
+		partyID, hostID, hours)
+	if err != nil {
+		return nil, fmt.Errorf("store: extend party: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		var exists bool
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM parties WHERE id = $1)`, partyID).Scan(&exists); err != nil {
+			return nil, err
+		}
+		if !exists {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("%w: only the host can extend a live party", ErrForbidden)
+	}
+	return s.GetParty(ctx, partyID)
 }
 
 // Membership reports the user's role, or ErrForbidden when they are not on the roster.

@@ -74,6 +74,19 @@ New-Item -ItemType Directory -Force -Path (Join-Path $out 'api\identity'), (Join
 robocopy (Join-Path $Root 'services\identity') (Join-Path $out 'services\identity') /E /XD .venv __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy (Join-Path $Root 'services\boxoffice') (Join-Path $out 'services\boxoffice') /E /NFL /NDL /NJH /NJS /NP | Out-Null
 
+# Edge layer: the Hrana endpoint backed by the project database.
+New-Item -ItemType Directory -Force -Path (Join-Path $out 'api\edge') | Out-Null
+Copy-Item (Join-Path $Root 'services\edge-pg\index.js') (Join-Path $out 'api\edge\index.js') -Force
+$edgePackage = @'
+{
+  "private": true,
+  "dependencies": {
+    "pg": "^8.16.0"
+  }
+}
+'@
+[System.IO.File]::WriteAllText((Join-Path $out 'package.json'), $edgePackage, [System.Text.UTF8Encoding]::new($false))
+
 $pyEntry = @'
 """Vercel serverless entry point for the Django identity service."""
 
@@ -131,11 +144,13 @@ $vercelJson = @'
 {
   "functions": {
     "api/identity/index.py": { "maxDuration": 60 },
-    "api/boxoffice/index.php": { "runtime": "vercel-php@0.9.0", "maxDuration": 60 }
+    "api/boxoffice/index.php": { "runtime": "vercel-php@0.9.0", "maxDuration": 60 },
+    "api/edge/index.js": { "maxDuration": 30 }
   },
   "rewrites": [
     { "source": "/identity-api/:path*", "destination": "/api/identity" },
     { "source": "/boxoffice-api/:path*", "destination": "/api/boxoffice" },
+    { "source": "/edge-api/:path*", "destination": "/api/edge" },
     { "source": "/party/:path*", "destination": "/party/index.html" },
     { "source": "/boxoffice/:path*", "destination": "/boxoffice/index.html" },
     { "source": "/:path*", "destination": "/index.html" }

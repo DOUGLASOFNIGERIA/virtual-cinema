@@ -166,7 +166,10 @@ WATCH_PARTY_URL = env("WATCH_PARTY_URL", "http://localhost:5174").rstrip("/")
 
 # Development affordance: return verification codes in the API response so the
 # flow is driveable without a mailbox. Hard-disabled in production.
-DEV_EXPOSE_CODES = env_bool("DEV_EXPOSE_CODES", DEBUG) and DEBUG
+# Codes are only echoed in API responses when explicitly allowed: a DEBUG
+# convenience, or a demo deployment without SMTP (ALLOW_DEV_CODES=true).
+# Never enable it on a real deployment.
+DEV_EXPOSE_CODES = env_bool("ALLOW_DEV_CODES", False) or (env_bool("DEV_EXPOSE_CODES", DEBUG) and DEBUG)
 
 # --- cors --------------------------------------------------------------------
 

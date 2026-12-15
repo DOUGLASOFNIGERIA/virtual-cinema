@@ -118,8 +118,10 @@ One Vercel project (**virtual-cinema-web**) serves the whole product at
   password hashes (`DATABASE_URL=<neon>` when run against the cloud copy).
 - **Turso**: `vercel install tursocloud/database`. Vercel requires the
   marketplace terms to be accepted in a browser once; after that the install
-  is non-interactive. Until then `TURSO_URL` can point at the local
-  `edge-sim` through a tunnel.
+  is non-interactive. Until Turso Cloud is provisioned, `TURSO_URL` points at the
+  project's own `/edge-api` - a Hrana v2 endpoint (`services/edge-pg`) backed by
+  the `edge` schema of the PostgreSQL database (migration `0008_edge_schema.sql`).
+  The three services speak the same protocol either way.
 - **MongoDB** is not offered on the Vercel Marketplace; the Go realtime
   service keeps its document store.
 

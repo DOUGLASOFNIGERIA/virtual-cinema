@@ -431,6 +431,11 @@ export class ApiClient {
         method: "POST",
         body: { status },
       }),
+    extend: (id: string, hours = 24) =>
+      this.realtime<Party>(`/api/v1/parties/${encodeURIComponent(id)}/extend`, {
+        method: "POST",
+        body: { hours },
+      }),
     messages: (id: string, before = 0, limit = 50) =>
       this.realtime<ChatPage>(`/api/v1/parties/${encodeURIComponent(id)}/messages`, {
         query: { before, limit },

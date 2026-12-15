@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type {
@@ -521,7 +521,7 @@ let lastPlaybackBroadcast = 0;
 
 // Every room has something to watch: the party film's stream when there is
 // one, otherwise the house reel.
-const DEFAULT_STREAM = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
+const DEFAULT_STREAM = "https://archive.org/download/his_girl_friday/his_girl_friday_512kb.mp4";
 const streamSrc = computed(() => party.value?.movie?.streamUrl || DEFAULT_STREAM);
 const hasStream = computed(() => Boolean(streamSrc.value));
 
@@ -593,6 +593,42 @@ function onSeekInput() {
 }
 
 const playbackLabel = computed(() => formatClock(playback.positionSeconds));
+
+/* ---------- party expiry (24h, extendable by the host) ---------- */
+const nowTick = ref(Date.now());
+let expiryTicker: number | null = null;
+
+const expiresAtMs = computed(() => {
+  const raw = party.value?.expiresAt;
+  if (!raw) return 0;
+  const parsed = new Date(raw).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+});
+
+const expiryLabel = computed(() => {
+  const at = expiresAtMs.value;
+  if (!at) return "";
+  const diff = at - nowTick.value;
+  if (diff <= 0) return "closing";
+  const hours = Math.floor(diff / 3_600_000);
+  const minutes = Math.floor((diff % 3_600_000) / 60_000);
+  return hours >= 1 ? `${hours}h ${minutes}m left` : `${minutes}m left`;
+});
+
+const extending = ref(false);
+
+async function extendParty(): Promise<void> {
+  if (!isHost.value || extending.value) return;
+  extending.value = true;
+  try {
+    party.value = await api.parties.extend(partyId.value, 24);
+    pushSystem("The host extended this party by 24 hours.");
+  } catch (err) {
+    pushSystem(formatApiError(err));
+  } finally {
+    extending.value = false;
+  }
+}
 
 /* ---------- invite modal ---------- */
 const inviteOpen = ref(false);
@@ -688,10 +724,15 @@ onMounted(async () => {
   startPlaybackTicker();
 });
 
+onMounted(() => {
+  expiryTicker = window.setInterval(() => { nowTick.value = Date.now(); }, 30_000);
+});
+
 onBeforeUnmount(() => {
   manualClose = true;
   clearTimers();
   stopPlaybackTicker();
+  if (expiryTicker) window.clearInterval(expiryTicker);
   window.clearInterval(typingPruneTimer);
   if (typingTimer) window.clearTimeout(typingTimer);
   if (copyTimer) window.clearTimeout(copyTimer);
@@ -790,6 +831,12 @@ function backToLounge() { router.push({ name: "lounge" }); }
             <span v-else class="room-movie muted">No film selected</span>
             <span class="sep" aria-hidden="true">·</span>
             <span class="room-code">Code <strong>{{ party?.inviteCode || "—" }}</strong></span>
+            <template v-if="expiryLabel">
+              <span class="sep" aria-hidden="true">·</span>
+              <span class="room-expiry" :title="'Rooms close automatically 24 hours after opening unless the host extends them'">
+                ⏳ {{ expiryLabel }}
+              </span>
+            </template>
           </p>
         </div>
 
@@ -800,6 +847,9 @@ function backToLounge() { router.push({ name: "lounge" }); }
           </div>
           <button class="vc-btn vc-btn--ghost vc-btn--sm" @click="openInvite">
             <span aria-hidden="true">✉</span> Invite
+          </button>
+          <button v-if="isHost && !isEnded" class="vc-btn vc-btn--ghost vc-btn--sm" @click="extendParty" :disabled="extending">
+            {{ extending ? "…" : "Extend 24h" }}
           </button>
           <button v-if="isHost && !isEnded" class="vc-btn vc-btn--ghost vc-btn--sm danger-ghost" @click="endParty" :disabled="actionBusy">
             {{ actionBusy ? "…" : "End party" }}
@@ -1231,6 +1281,7 @@ function backToLounge() { router.push({ name: "lounge" }); }
 .movie-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 .sep { color: #5e574f; }
 .room-code strong { color: var(--vc-cream-dim); font-family: var(--vc-font-mono); letter-spacing: 0.06em; font-weight: 500; }
+.room-expiry { color: var(--vc-gold); font-size: 0.78rem; letter-spacing: 0.02em; }
 
 .room-actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; justify-content: flex-end; }
 .conn-pill {

@@ -287,6 +287,7 @@ export interface Party {
   showtimeId?: string | null;
   startsAt?: string | null;
   endedAt?: string | null;
+  expiresAt?: string;
   createdAt: string;
   role?: string;
   memberCount: number;

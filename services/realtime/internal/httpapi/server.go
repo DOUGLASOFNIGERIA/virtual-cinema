@@ -71,6 +71,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/parties/{id}/join", s.joinParty)
 	mux.HandleFunc("POST /api/v1/parties/{id}/leave", s.leaveParty)
 	mux.HandleFunc("POST /api/v1/parties/{id}/status", s.setStatus)
+	mux.HandleFunc("POST /api/v1/parties/{id}/extend", s.extendParty)
 	mux.HandleFunc("GET /api/v1/parties/{id}/messages", s.messages)
 	mux.HandleFunc("GET /api/v1/parties/{id}/presence", s.presence)
 	mux.HandleFunc("POST /api/v1/parties/{id}/invites", s.createInvite)
@@ -503,6 +504,47 @@ func (s *Server) setStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, party)
 }
 
+func (s *Server) extendParty(w http.ResponseWriter, r *http.Request) {
+	claims, err := s.requireUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized", "Sign in first.")
+		return
+	}
+
+	var input struct {
+		Hours int `json:"hours"`
+	}
+	if err := decodeJSONAllowEmpty(r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "Request body was not valid JSON.")
+		return
+	}
+	if input.Hours == 0 {
+		input.Hours = 24
+	}
+	if input.Hours < 1 || input.Hours > 72 {
+		writeError(w, http.StatusUnprocessableEntity, "invalid_hours", "Extend by 1 to 72 hours.")
+		return
+	}
+
+	party, err := s.store.ExtendParty(r.Context(), r.PathValue("id"), claims.Subject, input.Hours)
+	if errors.Is(err, store.ErrForbidden) {
+		writeError(w, http.StatusForbidden, "not_host", "Only the host can extend the party.")
+		return
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "That party does not exist.")
+		return
+	}
+	if err != nil {
+		s.logger.Printf("[realtime] extend party: %v", err)
+		writeError(w, http.StatusInternalServerError, "internal_error", "Could not extend the party.")
+		return
+	}
+
+	s.mongo.RecordEvent(r.Context(), party.ID, "extended", claims.Subject, map[string]any{"expiresAt": party.ExpiresAt})
+	writeJSON(w, http.StatusOK, party)
+}
+
 func (s *Server) messages(w http.ResponseWriter, r *http.Request) {
 	claims, err := s.requireUser(r)
 	if err != nil {
@@ -735,6 +777,12 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	partyID := r.PathValue("id")
 	if _, err := s.store.Membership(r.Context(), partyID, claims.Subject); err != nil {
 		writeError(w, http.StatusForbidden, "not_member", "You are not on this party's guest list.")
+		return
+	}
+	// Reading the party applies the 24-hour expiry, so an expired room cannot
+	// accept new sockets.
+	if party, err := s.store.GetParty(r.Context(), partyID); err != nil || party.Status == "ended" || party.Status == "cancelled" {
+		writeError(w, http.StatusConflict, "party_closed", "This party has ended.")
 		return
 	}
 

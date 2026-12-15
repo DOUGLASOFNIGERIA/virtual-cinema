@@ -1,0 +1,10 @@
+{
+  "name": "@virtualcinema/edge-pg",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Hrana v2 edge endpoint backed by PostgreSQL - serves the edge layer when Turso Cloud is not provisioned.",
+  "main": "index.js",
+  "dependencies": {
+    "pg": "^8.16.0"
+  }
+}
