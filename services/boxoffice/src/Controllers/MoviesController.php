@@ -80,9 +80,9 @@ final class MoviesController
             'rating' => 'matched.critic_score DESC NULLS LAST, matched.title ASC',
             'title' => 'matched.title ASC',
             'runtime' => 'matched.runtime_minutes ASC, matched.title ASC',
-            'featured' => 'matched.is_featured DESC, matched.release_year DESC, matched.title ASC',
+            'featured' => 'matched.is_featured DESC, (matched.stream_url IS NOT NULL) DESC, matched.release_year DESC, matched.title ASC',
             default => $query === ''
-                ? 'matched.is_featured DESC, matched.release_year DESC, matched.title ASC'
+                ? 'matched.is_featured DESC, (matched.stream_url IS NOT NULL) DESC, matched.release_year DESC, matched.title ASC'
                 : 'rank DESC NULLS LAST, matched.title ASC',
         };
 
