@@ -84,6 +84,10 @@ export interface MovieCard {
   isFeatured: boolean;
   genres: string[];
   streamUrl?: string | null;
+  director?: string | null;
+  country?: string | null;
+  language?: string | null;
+  originalTitle?: string | null;
 }
 
 export interface MovieDetail {

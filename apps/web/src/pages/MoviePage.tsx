@@ -86,6 +86,9 @@ export function MoviePage() {
                 <span>{movie.runtimeMinutes} min</span>
                 <span>{movie.ageRating}</span>
                 {typeof movie.criticScore === "number" ? <span>{movie.criticScore}% critics</span> : null}
+                {movie.director ? <span>Directed by {movie.director}</span> : null}
+                {movie.country ? <span>{movie.country}</span> : null}
+                {movie.language ? <span>{movie.language}</span> : null}
                 <span>{movie.genres.join(" · ")}</span>
               </div>
 

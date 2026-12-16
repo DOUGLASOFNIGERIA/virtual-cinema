@@ -212,6 +212,10 @@ final class MoviesController
             'backdropKey' => $row['backdrop_key'],
             'accentHex' => $row['accent_hex'],
             'streamUrl' => $row['stream_url'] ?? null,
+            'director' => $row['director'] ?? null,
+            'country' => $row['country'] ?? null,
+            'language' => $row['language'] ?? null,
+            'originalTitle' => $row['original_title'] ?? null,
             'isFeatured' => (bool) $row['is_featured'],
             'genres' => is_array($genres) ? $genres : [],
         ];
