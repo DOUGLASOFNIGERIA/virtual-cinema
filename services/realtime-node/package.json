@@ -1,0 +1,11 @@
+{
+  "name": "@virtualcinema/realtime-node",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Party API and WebSocket hub for Vercel Functions (Node), backed by PostgreSQL.",
+  "main": "index.js",
+  "dependencies": {
+    "pg": "^8.16.0",
+    "ws": "^8.18.0"
+  }
+}

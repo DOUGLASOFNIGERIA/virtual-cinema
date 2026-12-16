@@ -475,7 +475,12 @@ export class ApiClient {
     if (!this.session?.accessToken) {
       throw new ApiError(401, "UNAUTHORIZED", "Sign in before joining a room.");
     }
-    const base = this.config.realtimeUrl.replace(/^http/, "ws");
+    // A relative realtime URL (e.g. "/rt-api") resolves against this origin.
+    const configured = this.config.realtimeUrl || "/";
+    const absolute = /^https?:/i.test(configured)
+      ? configured
+      : new URL(configured, window.location.origin).toString();
+    const base = absolute.replace(/^http/, "ws").replace(/\/+$/, "");
     return new WebSocket(
       `${base}/ws/parties/${encodeURIComponent(partyId)}?access_token=${encodeURIComponent(this.session.accessToken)}`,
     );

@@ -24,8 +24,9 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$RealtimeUrl,
+    # Same-origin path of the realtime service in the integrated deployment.
+    # Pass a public tunnel URL instead when the Go service is hosted elsewhere.
+    [string]$RealtimeUrl = '/rt-api',
 
     [string]$VercelProject = 'virtual-cinema-web',
     [string]$Scope = 'intellinfo',
@@ -37,8 +38,8 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
-if ($RealtimeUrl -notmatch '^https?://') { throw 'RealtimeUrl must be an http(s) URL.' }
-$RealtimeUrl = $RealtimeUrl.TrimEnd('/')
+if ($RealtimeUrl -notmatch '^(https?://|/)') { throw 'RealtimeUrl must be an http(s) URL or a same-origin path such as /rt-api.' }
+if ($RealtimeUrl -match '^https?://') { $RealtimeUrl = $RealtimeUrl.TrimEnd('/') }
 
 Write-Host "`nVirtual Cinema :: assembling the integrated deployment`n" -ForegroundColor Cyan
 
@@ -77,11 +78,17 @@ robocopy (Join-Path $Root 'services\boxoffice') (Join-Path $out 'services\boxoff
 # Edge layer: the Hrana endpoint backed by the project database.
 New-Item -ItemType Directory -Force -Path (Join-Path $out 'api\edge') | Out-Null
 Copy-Item (Join-Path $Root 'services\edge-pg\index.js') (Join-Path $out 'api\edge\index.js') -Force
+
+# Party API + WebSocket hub (Node runtime; the Go runtime cannot upgrade sockets).
+New-Item -ItemType Directory -Force -Path (Join-Path $out 'api\realtime') | Out-Null
+Copy-Item (Join-Path $Root 'services\realtime-node\*.js') (Join-Path $out 'api\realtime') -Force
+
 $edgePackage = @'
 {
   "private": true,
   "dependencies": {
-    "pg": "^8.16.0"
+    "pg": "^8.16.0",
+    "ws": "^8.18.0"
   }
 }
 '@
@@ -145,12 +152,14 @@ $vercelJson = @'
   "functions": {
     "api/identity/index.py": { "maxDuration": 60 },
     "api/boxoffice/index.php": { "runtime": "vercel-php@0.9.0", "maxDuration": 60 },
-    "api/edge/index.js": { "maxDuration": 30 }
+    "api/edge/index.js": { "maxDuration": 30 },
+    "api/realtime/index.js": { "maxDuration": 300 }
   },
   "rewrites": [
     { "source": "/identity-api/:path*", "destination": "/api/identity" },
     { "source": "/boxoffice-api/:path*", "destination": "/api/boxoffice" },
     { "source": "/edge-api/:path*", "destination": "/api/edge" },
+    { "source": "/rt-api/:path*", "destination": "/api/realtime" },
     { "source": "/party/:path*", "destination": "/party/index.html" },
     { "source": "/boxoffice/:path*", "destination": "/boxoffice/index.html" },
     { "source": "/:path*", "destination": "/index.html" }
